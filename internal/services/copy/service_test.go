@@ -23,7 +23,7 @@ func (f *fakeFS) ListFolders(string) ([]models.Folder, error) {
 	return nil, nil
 }
 
-func (f *fakeFS) CopyFolder(ctx context.Context, _, _, name string, _ time.Duration, onProgress repo.ProgressFunc) (int64, error) {
+func (f *fakeFS) CopyFolder(ctx context.Context, _, _, name string, onProgress repo.ProgressFunc) (int64, error) {
 	f.mu.Lock()
 	f.count++
 	f.mu.Unlock()
@@ -56,7 +56,7 @@ func (f *fakeFS) copies() int {
 
 func TestQueueDedupeAndRequeue(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS(0, filesystem)
+	svc := NewWithFS(filesystem)
 	defer svc.Close()
 
 	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
@@ -83,7 +83,7 @@ func TestQueueDedupeAndRequeue(t *testing.T) {
 
 func TestCancelQueuedAndRunning(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS(0, filesystem)
+	svc := NewWithFS(filesystem)
 	defer svc.Close()
 
 	if err := svc.Enqueue("main", "src", "dest", "first"); err != nil {
@@ -114,7 +114,7 @@ func TestCancelQueuedAndRunning(t *testing.T) {
 
 func TestErrorKeptUntilDismissed(t *testing.T) {
 	filesystem := &fakeFS{fail: errors.New("boom")}
-	svc := NewWithFS(0, filesystem)
+	svc := NewWithFS(filesystem)
 	defer svc.Close()
 
 	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
@@ -138,7 +138,7 @@ func TestErrorKeptUntilDismissed(t *testing.T) {
 
 func TestSubscribeReceivesUpdates(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS(0, filesystem)
+	svc := NewWithFS(filesystem)
 	defer svc.Close()
 
 	updates, unsubscribe := svc.Subscribe()
@@ -171,7 +171,7 @@ func TestSubscribeReceivesUpdates(t *testing.T) {
 
 func TestPairsShareQueue(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 8), release: make(chan struct{})}
-	svc := NewWithFS(0, filesystem)
+	svc := NewWithFS(filesystem)
 	defer svc.Close()
 
 	if err := svc.Enqueue("main", "src1", "dest1", "shared"); err != nil {

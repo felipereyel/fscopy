@@ -33,7 +33,7 @@ go run main.go serve
 go tool air serve
 ```
 
-`FOLDER_PAIR_<NAME>=src:dest` variables are mandatory — one per tab (e.g. `FOLDER_PAIR_MAIN=/data/src:/data/dest`). Names are route slugs: letters, digits and underscore; paths cannot contain `:`. `PORT` is optional (default `3000`). `COPY_THROTTLE_MS` is optional (default `0`), applies to the shared queue and delays each ~64KiB chunk — useful for seeing queue progress on fast disks.
+`FOLDER_PAIR_<NAME>=src:dest` variables are mandatory — one per tab (e.g. `FOLDER_PAIR_MAIN=/data/src:/data/dest`). Names are route slugs: letters, digits and underscore; paths cannot contain `:`. `PORT` is optional (default `3000`).
 
 ## Behavior
 - One tab per `FOLDER_PAIR_<NAME>`; each tab shows that pair's source and destination panels and connects to its own websocket stream. `/` redirects to the first pair.

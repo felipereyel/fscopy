@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
-	"time"
 
 	"goth/internal/models"
 )
@@ -17,7 +16,7 @@ type ProgressFunc func(copied, total int64)
 
 type FS interface {
 	ListFolders(root string) ([]models.Folder, error)
-	CopyFolder(ctx context.Context, srcRoot, destRoot, name string, throttle time.Duration, onProgress ProgressFunc) (int64, error)
+	CopyFolder(ctx context.Context, srcRoot, destRoot, name string, onProgress ProgressFunc) (int64, error)
 }
 
 type osFS struct{}
@@ -55,7 +54,7 @@ func folderStatus(root, name string) string {
 	return ""
 }
 
-func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, throttle time.Duration, onProgress ProgressFunc) (int64, error) {
+func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, onProgress ProgressFunc) (int64, error) {
 	if err := validateName(name); err != nil {
 		return 0, err
 	}
@@ -108,7 +107,7 @@ func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, t
 			return err
 		}
 
-		err = copyFile(ctx, in, out, throttle, func(n int) {
+		err = copyFile(ctx, in, out, func(n int) {
 			copied += int64(n)
 			if onProgress != nil {
 				onProgress(copied, total)
@@ -159,56 +158,28 @@ func folderSize(root string) (int64, error) {
 	return total, err
 }
 
-func copyFile(ctx context.Context, in, out *os.File, throttle time.Duration, onChunk func(int)) error {
-	var src io.Reader = in
-	if throttle > 0 {
-		src = &throttledReader{ctx: ctx, r: in, delay: throttle}
-	}
-
-	dst := &countingWriter{w: out, onWrite: onChunk}
-	_, err := io.CopyBuffer(dst, src, make([]byte, 64*1024))
-	return err
-}
-
-type throttledReader struct {
-	ctx   context.Context
-	r     io.Reader
-	delay time.Duration
-}
-
-func (r *throttledReader) Read(p []byte) (int, error) {
-	if err := r.ctx.Err(); err != nil {
-		return 0, err
-	}
-	if err := sleepCtx(r.ctx, r.delay); err != nil {
-		return 0, err
-	}
-	return r.r.Read(p)
-}
-
-func sleepCtx(ctx context.Context, d time.Duration) error {
-	if d <= 0 {
-		return nil
-	}
-	timer := time.NewTimer(d)
-	defer timer.Stop()
-	select {
-	case <-ctx.Done():
+func copyFile(ctx context.Context, in, out *os.File, onChunk func(int)) error {
+	dst := &countingWriter{w: out, onWrite: func(n int) error {
+		if onChunk != nil {
+			onChunk(n)
+		}
 		return ctx.Err()
-	case <-timer.C:
-		return nil
-	}
+	}}
+	_, err := io.CopyBuffer(dst, in, make([]byte, 64*1024))
+	return err
 }
 
 type countingWriter struct {
 	w       io.Writer
-	onWrite func(int)
+	onWrite func(int) error
 }
 
 func (w *countingWriter) Write(p []byte) (int, error) {
 	n, err := w.w.Write(p)
 	if n > 0 && w.onWrite != nil {
-		w.onWrite(n)
+		if cbErr := w.onWrite(n); cbErr != nil {
+			return n, cbErr
+		}
 	}
 	return n, err
 }

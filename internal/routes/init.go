@@ -18,7 +18,7 @@ func healthzHandler(c fiber.Ctx) error {
 }
 
 func Init(app *fiber.App, cfg config.ServerConfigs) {
-	cc := controllers.NewCopyController(copysvc.New(cfg.CopyThrottle))
+	cc := controllers.NewCopyController(copysvc.New())
 
 	pairs := make(map[string]pairEntry, len(cfg.Pairs))
 	for _, pair := range cfg.Pairs {

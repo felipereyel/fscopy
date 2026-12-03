@@ -3,9 +3,7 @@ package config
 import (
 	"os"
 	"sort"
-	"strconv"
 	"strings"
-	"time"
 
 	_ "github.com/joho/godotenv/autoload"
 )
@@ -18,7 +16,6 @@ type PairConfig struct {
 
 type ServerConfigs struct {
 	ServerAddress string
-	CopyThrottle  time.Duration
 	Pairs         []PairConfig
 }
 
@@ -30,14 +27,6 @@ func GetServerConfigs() ServerConfigs {
 	config.ServerAddress = ":3000"
 	if envPort := os.Getenv("PORT"); envPort != "" {
 		config.ServerAddress = ":" + envPort
-	}
-
-	if envThrottle := os.Getenv("COPY_THROTTLE_MS"); envThrottle != "" {
-		ms, err := strconv.Atoi(envThrottle)
-		if err != nil || ms < 0 {
-			panic("Invalid COPY_THROTTLE_MS")
-		}
-		config.CopyThrottle = time.Duration(ms) * time.Millisecond
 	}
 
 	return config

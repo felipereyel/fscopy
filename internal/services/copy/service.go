@@ -24,8 +24,7 @@ type Service interface {
 }
 
 type service struct {
-	throttle  time.Duration
-	fs        repo.FS
+	fs repo.FS
 
 	mu        sync.RWMutex
 	jobs      []*models.CopyJob
@@ -36,17 +35,16 @@ type service struct {
 	done      chan struct{}
 }
 
-func New(throttle time.Duration) Service {
-	return NewWithFS(throttle, repo.New())
+func New() Service {
+	return NewWithFS(repo.New())
 }
 
-func NewWithFS(throttle time.Duration, filesystem repo.FS) Service {
+func NewWithFS(filesystem repo.FS) Service {
 	s := &service{
-		throttle: throttle,
-		fs:       filesystem,
-		subs:     make(map[chan models.QueueSnapshot]struct{}),
-		wake:     make(chan struct{}, 1),
-		done:     make(chan struct{}),
+		fs:   filesystem,
+		subs: make(map[chan models.QueueSnapshot]struct{}),
+		wake: make(chan struct{}, 1),
+		done: make(chan struct{}),
 	}
 	go s.run()
 	return s
@@ -94,7 +92,7 @@ func (s *service) process(job *models.CopyJob) {
 	s.mu.Unlock()
 
 	var last time.Time
-	_, err := s.fs.CopyFolder(ctx, job.SrcRoot, job.DestRoot, job.Name, s.throttle, func(copied, total int64) {
+	_, err := s.fs.CopyFolder(ctx, job.SrcRoot, job.DestRoot, job.Name, func(copied, total int64) {
 		s.mu.Lock()
 		current := s.find(job.ID)
 		if current != nil {

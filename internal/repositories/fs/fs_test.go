@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
-	"time"
 
 	"goth/internal/models"
 )
@@ -45,7 +44,7 @@ func TestCopyFolderMergeOverwriteAndProgress(t *testing.T) {
 	writeFile(t, filepath.Join(dest, "foo", "extra"), "keep")
 
 	var copied, total int64
-	n, err := New().CopyFolder(context.Background(), src, dest, "foo", 0, func(c, t int64) {
+	n, err := New().CopyFolder(context.Background(), src, dest, "foo", func(c, t int64) {
 		copied, total = c, t
 	})
 	if err != nil {
@@ -63,25 +62,18 @@ func TestCopyFolderMergeOverwriteAndProgress(t *testing.T) {
 	}
 }
 
-func TestCopyFolderCancel(t *testing.T) {
-	src := t.TempDir()
-	dest := t.TempDir()
-	writeFile(t, filepath.Join(src, "foo", "big"), string(make([]byte, 1024*1024)))
-
+func TestCopyFolderPreCanceled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
-	go func() {
-		time.Sleep(10 * time.Millisecond)
-		cancel()
-	}()
+	cancel()
 
-	_, err := New().CopyFolder(ctx, src, dest, "foo", time.Millisecond, nil)
+	_, err := New().CopyFolder(ctx, t.TempDir(), t.TempDir(), "foo", nil)
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("expected cancellation, got %v", err)
 	}
 }
 
 func TestCopyFolderRejectsTraversal(t *testing.T) {
-	_, err := New().CopyFolder(context.Background(), t.TempDir(), t.TempDir(), "../escape", 0, nil)
+	_, err := New().CopyFolder(context.Background(), t.TempDir(), t.TempDir(), "../escape", nil)
 	if err == nil {
 		t.Fatal("expected invalid name error")
 	}
