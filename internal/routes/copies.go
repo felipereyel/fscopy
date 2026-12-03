@@ -102,7 +102,9 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 			continue
 		}
 
-		if !haveListings || time.Since(lastList) >= 500*time.Millisecond {
+		// Queue events while idle (enqueue, completion, cancel) always carry
+		// visible changes, so bypass the listing throttle for them.
+		if !haveListings || time.Since(lastList) >= 500*time.Millisecond || (woke && snap.Current == nil) {
 			var err error
 			source, err = fc.ListSource()
 			if err != nil {

@@ -135,14 +135,15 @@ func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, o
 		if err != nil {
 			return err
 		}
-		out, err := os.Create(target)
+		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode().Perm())
 		if err != nil {
 			in.Close()
 			return err
 		}
 
-		err = copyFile(ctx, in, out, func(n int) {
-			copied += int64(n)
+		base := copied
+		err = copyContents(ctx, in, out, func(n int64) {
+			copied = base + n
 			if onProgress != nil {
 				onProgress(copied, total)
 			}
@@ -192,28 +193,56 @@ func folderSize(root string) (int64, error) {
 	return total, err
 }
 
-func copyFile(ctx context.Context, in, out *os.File, onChunk func(int)) error {
-	dst := &countingWriter{w: out, onWrite: func(n int) error {
-		if onChunk != nil {
-			onChunk(n)
+var errKernelCopyUnsupported = errors.New("kernel copy not supported")
+
+const copyChunkSize = 8 << 20
+
+func copyContents(ctx context.Context, in, out *os.File, onChunk func(int64)) error {
+	copied := int64(0)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
 		}
-		return ctx.Err()
-	}}
-	_, err := io.CopyBuffer(dst, in, make([]byte, 64*1024))
-	return err
-}
-
-type countingWriter struct {
-	w       io.Writer
-	onWrite func(int) error
-}
-
-func (w *countingWriter) Write(p []byte) (int, error) {
-	n, err := w.w.Write(p)
-	if n > 0 && w.onWrite != nil {
-		if cbErr := w.onWrite(n); cbErr != nil {
-			return n, cbErr
+		n, err := copyRange(in, out, copyChunkSize)
+		if n > 0 {
+			copied += n
+			if onChunk != nil {
+				onChunk(copied)
+			}
+		}
+		if errors.Is(err, errKernelCopyUnsupported) {
+			return userSpaceCopy(ctx, in, out, copied, onChunk)
+		}
+		if err != nil {
+			return err
+		}
+		if n == 0 {
+			return nil
 		}
 	}
-	return n, err
+}
+
+func userSpaceCopy(ctx context.Context, in, out *os.File, copied int64, onChunk func(int64)) error {
+	buf := make([]byte, 64*1024)
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		n, readErr := in.Read(buf)
+		if n > 0 {
+			if _, writeErr := out.Write(buf[:n]); writeErr != nil {
+				return writeErr
+			}
+			copied += int64(n)
+			if onChunk != nil {
+				onChunk(copied)
+			}
+		}
+		if readErr == io.EOF {
+			return nil
+		}
+		if readErr != nil {
+			return readErr
+		}
+	}
 }
