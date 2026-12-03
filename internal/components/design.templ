@@ -96,6 +96,37 @@ templ plusIcon() {
     </svg>
 }
 
+templ folderCancelIcon() {
+    <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.5 11.5l5 5M14.5 11.5l-5 5" />
+    </svg>
+}
+
+templ folderArrowsIcon() {
+    <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6M9 12l1.75-1.75M9 12l1.75 1.75M15 12l-1.75-1.75M15 12l-1.75 1.75" />
+    </svg>
+}
+
+templ folderCheckIcon() {
+    <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13l2 2 4-4" />
+    </svg>
+}
+
+templ folderBadge(folder models.Folder) {
+    if folder.Status == models.FolderStatusSaved {
+        <span title="saved" aria-label="saved" class="text-green-400">@folderCheckIcon()</span>
+    } else if folder.Status == models.FolderStatusToSave {
+        <span title="tosave" aria-label="tosave" class="text-amber-400">@folderArrowsIcon()</span>
+    } else {
+        <span title="no status" aria-label="no status" class="text-slate-500">@folderCancelIcon()</span>
+    }
+}
+
 templ queueTag(tag models.QueueTag) {
     <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
         @hourglassIcon()
@@ -115,7 +146,7 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
         if tag.Status == models.StatusRunning {
             <div class="flex flex-col">
                 <div class="flex flex-row justify-between items-center">
-                    <span>{folder.Name}</span>
+                    <span class="flex items-center space-x-2">{folder.Name}@folderBadge(folder)</span>
                     @queueTag(tag)
                 </div>
                 <div id={ "srcbar-" + folder.Name } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
@@ -124,12 +155,12 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
             </div>
         } else if tag.Status == models.StatusError {
             <div class="flex flex-row justify-between items-center">
-                <span class="text-red-400">{folder.Name}</span>
+                <span class="flex items-center space-x-2 text-red-400">{folder.Name}@folderBadge(folder)</span>
                 @errorTag(tag)
             </div>
         } else {
             <div class="flex flex-row justify-between items-center">
-                <span>{folder.Name}</span>
+                <span class="flex items-center space-x-2">{folder.Name}@folderBadge(folder)</span>
                 @queueTag(tag)
             </div>
         }
@@ -137,6 +168,7 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
         <label class="flex items-center space-x-2">
             <input type="checkbox" name="paths" value={folder.Name} class="rounded border-slate-600 bg-slate-700" />
             <span>{folder.Name}</span>
+            @folderBadge(folder)
         </label>
     }
 }

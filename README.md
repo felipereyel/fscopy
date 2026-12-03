@@ -41,6 +41,7 @@ go tool air serve
 - One copy runs at a time. Queued folders swap their checkbox for a tag with an hourglass and the queue position — hovering turns it red and clicking removes the folder from the queue (cancels it if already running).
 - The folder being transferred shows a progress bar on its row.
 - Finished copies leave the queue automatically; failed copies stay flagged in red until dismissed.
+- Every source folder shows a folder badge on its row: arrows for `tosave`, a check for `saved`, and a crossed-out folder when there is no status file. Status files are named exactly `tosave` or `saved`, with no extension, first level only.
 - The same folder cannot be queued twice while queued/running; it can be re-queued after it finishes.
 - Source and destination panels have a `Refresh` button; source and destination both live-update over websockets.
 - Websockets are for information only — every command is a plain REST post.

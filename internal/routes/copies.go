@@ -106,11 +106,11 @@ func newWSDiff() *wsDiff {
 	}
 }
 
-func rowSignature(hasTag bool, tag models.QueueTag) string {
+func rowSignature(hasTag bool, tag models.QueueTag, folder models.Folder) string {
 	if !hasTag {
-		return "none"
+		return "none|" + folder.Status
 	}
-	return fmt.Sprintf("%s|%d|%s|%s", tag.Status, tag.Position, tag.Error, tag.ID)
+	return fmt.Sprintf("%s|%d|%s|%s|%s", tag.Status, tag.Position, tag.Error, tag.ID, folder.Status)
 }
 
 func folderKeys(folders []models.Folder) string {
@@ -132,7 +132,7 @@ func (d *wsDiff) apply(snap models.QueueSnapshot, source, dest []models.Folder) 
 		d.bars = make(map[string][2]int64)
 		for _, folder := range source {
 			tag, ok := tags[folder.Name]
-			d.rows[folder.Name] = rowSignature(ok, tag)
+			d.rows[folder.Name] = rowSignature(ok, tag, folder)
 			if ok && tag.Status == models.StatusRunning {
 				d.bars[folder.Name] = [2]int64{tag.BytesCopied, tag.TotalBytes}
 			}
@@ -140,7 +140,7 @@ func (d *wsDiff) apply(snap models.QueueSnapshot, source, dest []models.Folder) 
 	} else {
 		for _, folder := range source {
 			tag, ok := tags[folder.Name]
-			sig := rowSignature(ok, tag)
+			sig := rowSignature(ok, tag, folder)
 			if d.rows[folder.Name] != sig {
 				parts = append(parts, components.SourceRowOob(folder, ok, tag))
 				d.rows[folder.Name] = sig

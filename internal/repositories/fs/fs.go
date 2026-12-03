@@ -35,7 +35,7 @@ func (f *osFS) ListFolders(root string) ([]models.Folder, error) {
 	folders := make([]models.Folder, 0)
 	for _, entry := range entries {
 		if entry.IsDir() {
-			folders = append(folders, models.Folder{Name: entry.Name()})
+			folders = append(folders, models.Folder{Name: entry.Name(), Status: folderStatus(root, entry.Name())})
 		}
 	}
 
@@ -44,6 +44,15 @@ func (f *osFS) ListFolders(root string) ([]models.Folder, error) {
 	})
 
 	return folders, nil
+}
+
+func folderStatus(root, name string) string {
+	for _, status := range []string{models.FolderStatusToSave, models.FolderStatusSaved} {
+		if info, err := os.Stat(filepath.Join(root, name, status)); err == nil && info.Mode().IsRegular() {
+			return status
+		}
+	}
+	return ""
 }
 
 func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, throttle time.Duration, onProgress ProgressFunc) (int64, error) {
