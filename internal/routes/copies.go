@@ -62,29 +62,58 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 	defer ticker.Stop()
 
 	diff := newWSDiff()
+	var (
+		source, dest []models.Folder
+		haveListings bool
+		lastList     time.Time
+	)
+
 	for {
-		var snap = cc.Snapshot()
+		woke := false
 		select {
 		case <-closed:
 			return
-		case update, ok := <-updates:
+		case _, ok := <-updates:
 			if !ok {
 				return
 			}
-			snap = update
+			woke = true
 		case <-ticker.C:
-			if snap.Current == nil {
-				continue
+		}
+
+		// Coalesce the backlog: queued snapshots are superseded by the fresh
+		// one taken below, which reflects every publish so far and keeps the
+		// byte stream monotonic even when this handler falls behind.
+	Drain:
+		for {
+			select {
+			case _, ok := <-updates:
+				if !ok {
+					return
+				}
+				woke = true
+			default:
+				break Drain
 			}
 		}
 
-		source, err := fc.ListSource()
-		if err != nil {
-			return
+		snap := cc.Snapshot()
+		if snap.Current == nil && !woke {
+			continue
 		}
-		dest, err := fc.ListDest()
-		if err != nil {
-			return
+
+		if !haveListings || time.Since(lastList) >= 500*time.Millisecond {
+			var err error
+			source, err = fc.ListSource()
+			if err != nil {
+				return
+			}
+			dest, err = fc.ListDest()
+			if err != nil {
+				return
+			}
+			haveListings = true
+			lastList = time.Now()
 		}
 
 		if err := sendPartsWS(conn, diff.apply(snap, pair.Name, source, dest)); err != nil {
