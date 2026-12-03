@@ -130,23 +130,23 @@ templ folderCheckIcon() {
 
 templ folderBadge(folder models.Folder) {
     if folder.Status == models.FolderStatusSaved {
-        <span title="saved" aria-label="saved" class="text-green-400">@folderCheckIcon()</span>
+        <span title="saved" aria-label="saved" class="shrink-0 text-green-400">@folderCheckIcon()</span>
     } else if folder.Status == models.FolderStatusToSave {
-        <span title="tosave" aria-label="tosave" class="text-amber-400">@folderArrowsIcon()</span>
+        <span title="tosave" aria-label="tosave" class="shrink-0 text-amber-400">@folderArrowsIcon()</span>
     } else {
-        <span title="no status" aria-label="no status" class="text-slate-500">@folderCancelIcon()</span>
+        <span title="no status" aria-label="no status" class="shrink-0 text-slate-500">@folderCancelIcon()</span>
     }
 }
 
 templ queueTag(tag models.QueueTag) {
-    <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+    <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
         @hourglassIcon()
         <span>{ fmt.Sprintf("#%d", tag.Position) }</span>
     </button>
 }
 
 templ errorTag(tag models.QueueTag) {
-    <button type="button" title={ tag.Error } aria-label="Dismiss error" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="flex items-center space-x-1 text-xs px-2 py-1 rounded bg-red-900 text-red-300 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+    <button type="button" title={ tag.Error } aria-label="Dismiss error" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-red-900 text-red-300 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
         @errorIcon()
         <span>error</span>
     </button>
@@ -156,8 +156,11 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
     if hasTag {
         if tag.Status == models.StatusRunning {
             <div class="flex flex-col">
-                <div class="flex flex-row justify-between items-center">
-                    <span class="flex items-center space-x-2">{folder.Name}@folderBadge(folder)</span>
+                <div class="flex flex-row justify-between items-center gap-2">
+                    <span class="flex items-center space-x-2 min-w-0">
+                        <span class="truncate" title={folder.Name}>{folder.Name}</span>
+                        @folderBadge(folder)
+                    </span>
                     @queueTag(tag)
                 </div>
                 <div id={ "srcbar-" + safeId(folder.Name) } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
@@ -165,20 +168,26 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
                 </div>
             </div>
         } else if tag.Status == models.StatusError {
-            <div class="flex flex-row justify-between items-center">
-                <span class="flex items-center space-x-2 text-red-400">{folder.Name}@folderBadge(folder)</span>
+            <div class="flex flex-row justify-between items-center gap-2">
+                <span class="flex items-center space-x-2 min-w-0 text-red-400">
+                    <span class="truncate" title={folder.Name}>{folder.Name}</span>
+                    @folderBadge(folder)
+                </span>
                 @errorTag(tag)
             </div>
         } else {
-            <div class="flex flex-row justify-between items-center">
-                <span class="flex items-center space-x-2">{folder.Name}@folderBadge(folder)</span>
+            <div class="flex flex-row justify-between items-center gap-2">
+                <span class="flex items-center space-x-2 min-w-0">
+                    <span class="truncate" title={folder.Name}>{folder.Name}</span>
+                    @folderBadge(folder)
+                </span>
                 @queueTag(tag)
             </div>
         }
     } else {
-        <label class="flex items-center space-x-2">
-            <input type="checkbox" name="paths" value={folder.Name} class="rounded border-slate-600 bg-slate-700" />
-            <span>{folder.Name}</span>
+        <label class="flex items-center space-x-2 min-w-0">
+            <input type="checkbox" name="paths" value={folder.Name} class="shrink-0 rounded border-slate-600 bg-slate-700" />
+            <span class="truncate" title={folder.Name}>{folder.Name}</span>
             @folderBadge(folder)
         </label>
     }
@@ -255,7 +264,9 @@ templ destPanelInner(folders []models.Folder) {
     <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
         if len(folders) > 0 {
             for _, folder := range folders {
-                <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">{folder.Name}</li>
+                <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+                    <span class="block truncate" title={folder.Name}>{folder.Name}</span>
+                </li>
             }
         } else {
             <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
