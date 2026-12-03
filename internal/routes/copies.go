@@ -37,6 +37,11 @@ func cancelHandler(cc *controllers.CopyController, c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusOK)
 }
 
+func clearHandler(cc *controllers.CopyController, c fiber.Ctx) error {
+	cc.Clear()
+	return c.SendStatus(fiber.StatusOK)
+}
+
 func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileController, conn *websocket.Conn) {
 	defer conn.Close()
 
@@ -81,14 +86,7 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 			return
 		}
 
-		queued := make(map[string]bool)
-		for _, job := range snap.Jobs {
-			if job.Active() {
-				queued[job.Name] = true
-			}
-		}
-
-		if err := sendPageWS(conn, components.QueueUpdate(snap, source, dest, queued)); err != nil {
+		if err := sendPageWS(conn, components.QueueUpdate(snap, source, dest, queuedNames(snap))); err != nil {
 			return
 		}
 	}

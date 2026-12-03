@@ -33,3 +33,6 @@ internal/components/*.go
 
 # main builds
 main
+
+# test fixture (never commit)
+fsexample/

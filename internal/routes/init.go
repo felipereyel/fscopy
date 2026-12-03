@@ -17,8 +17,10 @@ func Init(app *fiber.App, cfg config.ServerConfigs) {
 	cc := controllers.NewCopyController(copysvc.New(cfg))
 
 	app.Get("/", func(c fiber.Ctx) error { return homeHandler(fc, cc, c) })
+	app.Get("/src", func(c fiber.Ctx) error { return srcHandler(fc, cc, c) })
 	app.Get("/dest", func(c fiber.Ctx) error { return destHandler(fc, c) })
 	app.Post("/queue", func(c fiber.Ctx) error { return enqueueHandler(cc, c) })
+	app.Post("/queue/clear", func(c fiber.Ctx) error { return clearHandler(cc, c) })
 	app.Post("/queue/cancel/:id", func(c fiber.Ctx) error { return cancelHandler(cc, c) })
 	app.Get("/queue/ws", wsUpgrade, bindWSCtx(cc, fc, wsQueueHandler))
 

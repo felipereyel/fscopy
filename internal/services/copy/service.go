@@ -19,6 +19,7 @@ var (
 type Service interface {
 	Enqueue(name string) error
 	Cancel(id string) error
+	Clear()
 	Snapshot() models.QueueSnapshot
 	Subscribe() (<-chan models.QueueSnapshot, func())
 	Close()
@@ -189,6 +190,21 @@ func (s *service) Cancel(id string) error {
 	}
 	s.publish(snap)
 	return nil
+}
+
+func (s *service) Clear() {
+	s.mu.Lock()
+	kept := s.jobs[:0]
+	for _, job := range s.jobs {
+		if job.Active() {
+			kept = append(kept, job)
+		}
+	}
+	s.jobs = kept
+	snap := s.snapshotLocked()
+	s.mu.Unlock()
+
+	s.publish(snap)
 }
 
 func (s *service) Snapshot() models.QueueSnapshot {

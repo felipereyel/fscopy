@@ -19,7 +19,7 @@ templ rawPage(title string) {
             <script src="/statics/htmx.js"></script>
             <script src="/statics/htmx-ws.js"></script>
         </head>
-        <body class="bg-slate-900 text-white max-w-4xl my-0 mx-auto">
+        <body class="bg-slate-900 text-white max-w-7xl my-0 mx-auto">
             { children... }
         </body>
     </html>
@@ -58,7 +58,7 @@ templ ErrorPage() {
 
 templ page(title string, breadcrumb, description string) {
     @rawPage(title) {
-        <div class="px-4 sm:px-8 max-w-5xl m-auto">
+        <div class="px-4 sm:px-8 max-w-7xl m-auto">
             <div class="flex flex-col">
                 <a href="/" class="text-2xl">{breadcrumb}</a>
                 if description != "" {
@@ -72,9 +72,24 @@ templ page(title string, breadcrumb, description string) {
     }
 }
 
+templ refreshIcon() {
+    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+    </svg>
+}
+
+templ clearIcon() {
+    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-2.437-1.932L4.5 7h15M10 11v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+    </svg>
+}
+
 templ SourcePanel(folders []models.Folder, queued map[string]bool) {
-    <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
-        <h2 class="text-xl mb-2">Source</h2>
+    <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+        <div class="flex flex-row justify-between items-center mb-2">
+            <h2 class="text-xl">Source</h2>
+            <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
+        </div>
         <form hx-post="/queue" hx-swap="none">
             <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
                 if len(folders) > 0 {
@@ -105,10 +120,10 @@ templ SourcePanel(folders []models.Folder, queued map[string]bool) {
 }
 
 templ DestPanel(folders []models.Folder) {
-    <div id="dest" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
+    <div id="dest" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
         <div class="flex flex-row justify-between items-center mb-2">
             <h2 class="text-xl">Destination</h2>
-            <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 border border-slate-600 rounded">Refresh</button>
+            <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" title="Refresh" aria-label="Refresh" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
         </div>
         <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
             if len(folders) > 0 {
@@ -123,8 +138,11 @@ templ DestPanel(folders []models.Folder) {
 }
 
 templ QueuePanel(snap models.QueueSnapshot) {
-    <div id="queue" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
-        <h2 class="text-xl mb-2">Queue</h2>
+    <div id="queue" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-4">
+        <div class="flex flex-row justify-between items-center mb-2">
+            <h2 class="text-xl">Queue</h2>
+            <button type="button" title="Clear" aria-label="Clear" hx-post="/queue/clear" hx-swap="none" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@clearIcon()</button>
+        </div>
         if snap.Current != nil {
             <div class="mb-4">
                 <div class="flex flex-row justify-between text-xs mb-1">
@@ -168,7 +186,7 @@ templ QueuePanel(snap models.QueueSnapshot) {
 
 templ HomePage(source, dest []models.Folder, snap models.QueueSnapshot, queued map[string]bool) {
     @page("File Copy", "fscopy", "Copy folders from source to destination") {
-        <div hx-ext="ws" ws-connect="/queue/ws" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div hx-ext="ws" ws-connect="/queue/ws" class="grid grid-cols-1 md:grid-cols-4 gap-4">
             @SourcePanel(source, queued)
             @DestPanel(dest)
             @QueuePanel(snap)
@@ -177,7 +195,7 @@ templ HomePage(source, dest []models.Folder, snap models.QueueSnapshot, queued m
 }
 
 templ QueueUpdate(snap models.QueueSnapshot, source, dest []models.Folder, queued map[string]bool) {
-    @QueuePanel(snap)
     @SourcePanel(source, queued)
     @DestPanel(dest)
+    @QueuePanel(snap)
 }
