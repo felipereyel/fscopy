@@ -84,14 +84,23 @@ templ clearIcon() {
     </svg>
 }
 
+templ plusIcon() {
+    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+    </svg>
+}
+
 templ SourcePanel(folders []models.Folder, queued map[string]bool) {
     <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
-        <div class="flex flex-row justify-between items-center mb-2">
-            <h2 class="text-xl">Source</h2>
-            <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
-        </div>
         <form hx-post="/queue" hx-swap="none">
-            <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+            <div class="flex flex-row justify-between items-center mb-2">
+                <h2 class="text-xl">Source</h2>
+                <div class="flex items-center space-x-2">
+                    <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
+                    <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
+                </div>
+            </div>
+            <ul class="border border-slate-600 rounded overflow-y-auto max-h-96 shadow-md">
                 if len(folders) > 0 {
                     for _, folder := range folders {
                         <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
@@ -114,7 +123,6 @@ templ SourcePanel(folders []models.Folder, queued map[string]bool) {
                     <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
                 }
             </ul>
-            <button type="submit" class="w-full mt-4 px-4 py-2 text-white bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">Add to queue</button>
         </form>
     </div>
 }
