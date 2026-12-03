@@ -18,7 +18,7 @@ func Serve(cmd *cobra.Command, args []string) {
 
 	app.Use(cors.New())
 
-	routes.Init(app)
+	routes.Init(app, cfg)
 
 	if err := app.Listen(cfg.ServerAddress); err != nil {
 		panic(err.Error())

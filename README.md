@@ -3,8 +3,9 @@
 ## Components
 - Go + Fiber
 - Tailwind
-- HTMX
-- In-memory store
+- HTMX + WebSockets
+- In-memory copy queue
+- Plain filesystem operations (local drives, NFS, etc.)
 
 ## Tools
 
@@ -15,11 +16,11 @@ go tool templ generate
 go tool air serve
 ```
 
-### Tailwind and Htmx
-This project download the statics to embed in the bundle
+### Tailwind, Htmx and WebSockets
+This project downloads the statics to embed in the bundle, including the htmx ws extension.
 
 ## How to run
-Optionally set the port (see [env example](.env.example)) 
+Before running be sure to add all required environment variables (see [env example](.env.example)) 
 
 ```bash
 # Generate templates and download statics
@@ -32,10 +33,13 @@ go run main.go serve
 go tool air serve
 ```
 
+`SRC_FOLDER` and `DEST_FOLDER` are mandatory. `COPY_THROTTLE_MS` is optional (default `0`) and delays each ~64KiB chunk — useful for seeing queue progress during tests.
+
 ## Roadmap
 
 ### Done
 - Go
-- HTMx
+- HTMx + WebSockets
 - Tailwind
 - Templ
+- Folder copy queue

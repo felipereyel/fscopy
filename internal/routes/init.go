@@ -1,8 +1,9 @@
 package routes
 
 import (
+	"goth/internal/config"
 	"goth/internal/controllers"
-	"goth/internal/repositories/store"
+	copysvc "goth/internal/services/copy"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -11,13 +12,15 @@ func healthzHandler(c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusOK)
 }
 
-func Init(app *fiber.App) {
-	tc := controllers.NewTaskController(store.New())
+func Init(app *fiber.App, cfg config.ServerConfigs) {
+	fc := controllers.NewFileController(cfg)
+	cc := controllers.NewCopyController(copysvc.New(cfg))
 
-	app.Get("/", func(c fiber.Ctx) error { return taskList(tc, c) })
-	app.Get("/new", func(c fiber.Ctx) error { return taskNew(tc, c) })
-	app.Get("/edit/:id", func(c fiber.Ctx) error { return taskEdit(tc, c) })
-	app.Post("/edit/:id", func(c fiber.Ctx) error { return taskSave(tc, c) })
+	app.Get("/", func(c fiber.Ctx) error { return homeHandler(fc, cc, c) })
+	app.Get("/dest", func(c fiber.Ctx) error { return destHandler(fc, c) })
+	app.Post("/queue", func(c fiber.Ctx) error { return enqueueHandler(cc, c) })
+	app.Post("/queue/cancel/:id", func(c fiber.Ctx) error { return cancelHandler(cc, c) })
+	app.Get("/queue/ws", wsUpgrade, bindWSCtx(cc, fc, wsQueueHandler))
 
 	app.Use("/statics", staticsHandler)
 	app.Use("/healthz", healthzHandler)

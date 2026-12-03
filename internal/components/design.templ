@@ -11,12 +11,13 @@ templ rawPage(title string) {
     <!DOCTYPE html>
     <html>
         <head>
-            <title>{ title } | GOTH</title>
+            <title>{ title } | fscopy</title>
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             <link rel="icon" type="image/x-icon" href="/statics/favicon.ico">
             <script src="/statics/tailwind.js"></script>
             <script src="/statics/htmx.js"></script>
+            <script src="/statics/htmx-ws.js"></script>
         </head>
         <body class="bg-slate-900 text-white max-w-4xl my-0 mx-auto">
             { children... }
@@ -55,7 +56,7 @@ templ ErrorPage() {
     }
 }
 
-templ appPage(title string, breadcrumb, description string) {
+templ page(title string, breadcrumb, description string) {
     @rawPage(title) {
         <div class="px-4 sm:px-8 max-w-5xl m-auto">
             <div class="flex flex-col">
@@ -71,42 +72,112 @@ templ appPage(title string, breadcrumb, description string) {
     }
 }
 
-// Tasks Views
-
-templ TaskListPage(tasks []models.Task) {
-    @appPage("Tasks List", "Tasks", "Open Tasks To Do") {
-        <div>
-            <ul id="wrapper" class="border border-slate-600 rounded overflow-hidden shadow-md">
-                if len(tasks) > 0 {
-                    for _, task := range tasks {
-                        <li class="px-4 py-2 bg-slate-800 hover:bg-sky-100 hover:text-sky-900 border-b last:border-none border-slate-600 transition-all duration-300 ease-in-out">
-                            <a href={ templ.URL("/edit/" + task.Id) }>{task.Title}</a>
+templ SourcePanel(folders []models.Folder, queued map[string]bool) {
+    <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
+        <h2 class="text-xl mb-2">Source</h2>
+        <form hx-post="/queue" hx-swap="none">
+            <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+                if len(folders) > 0 {
+                    for _, folder := range folders {
+                        <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+                            if queued[folder.Name] {
+                                <div class="flex items-center space-x-2 text-amber-400">
+                                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9" />
+                                    </svg>
+                                    <span class="text-white">{folder.Name}</span>
+                                </div>
+                            } else {
+                                <label class="flex items-center space-x-2">
+                                    <input type="checkbox" name="paths" value={folder.Name} class="rounded border-slate-600 bg-slate-700" />
+                                    <span>{folder.Name}</span>
+                                </label>
+                            }
                         </li>
                     }
                 } else {
-                    <li class="px-4 py-2 border border-slate-600 border-dashed rounded overflow-hidden shadow-md">
-                        <span>No Tasks</span>
-                    </li>
+                    <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
                 }
             </ul>
-            <div class="mt-4 text-center px-4 py-2 bg-blue-600 hover:bg-sky-100 hover:text-sky-900 border border-slate-600 rounded overflow-hidden shadow-md">
-                <a href={ templ.URL("/new") }>Create New Task</a>
+            <button type="submit" class="w-full mt-4 px-4 py-2 text-white bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">Add to queue</button>
+        </form>
+    </div>
+}
+
+templ DestPanel(folders []models.Folder) {
+    <div id="dest" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
+        <div class="flex flex-row justify-between items-center mb-2">
+            <h2 class="text-xl">Destination</h2>
+            <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 border border-slate-600 rounded">Refresh</button>
+        </div>
+        <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+            if len(folders) > 0 {
+                for _, folder := range folders {
+                    <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">{folder.Name}</li>
+                }
+            } else {
+                <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
+            }
+        </ul>
+    </div>
+}
+
+templ QueuePanel(snap models.QueueSnapshot) {
+    <div id="queue" class="border border-slate-600 rounded overflow-hidden shadow-md p-4">
+        <h2 class="text-xl mb-2">Queue</h2>
+        if snap.Current != nil {
+            <div class="mb-4">
+                <div class="flex flex-row justify-between text-xs mb-1">
+                    <span>{snap.Current.Name}</span>
+                    <span>{fmt.Sprintf("%d / %d bytes", snap.Current.BytesCopied, snap.Current.TotalBytes)}</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded h-2">
+                    <div class="bg-blue-600 h-2 rounded" style={ fmt.Sprintf("width: %.1f%%", snap.Current.Percent()) }></div>
+                </div>
             </div>
+        }
+        <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+            if len(snap.Jobs) > 0 {
+                for _, job := range snap.Jobs {
+                    <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+                        <div class="flex flex-row justify-between items-center">
+                            <div class="flex items-center space-x-2">
+                                if job.Active() {
+                                    <svg class="h-4 w-4 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9" />
+                                    </svg>
+                                }
+                                <span>{job.Name}</span>
+                                <span class="text-xs text-gray-400">{string(job.Status)}</span>
+                            </div>
+                            if job.Active() {
+                                <button hx-post={"/queue/cancel/" + job.ID} hx-swap="none" class="text-xs px-2 py-1 bg-red-700 hover:bg-red-600 rounded">Cancel</button>
+                            }
+                        </div>
+                        if job.Error != "" {
+                            <p class="text-xs text-red-400 mt-1">{job.Error}</p>
+                        }
+                    </li>
+                }
+            } else {
+                <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>Empty queue</span></li>
+            }
+        </ul>
+    </div>
+}
+
+templ HomePage(source, dest []models.Folder, snap models.QueueSnapshot, queued map[string]bool) {
+    @page("File Copy", "fscopy", "Copy folders from source to destination") {
+        <div hx-ext="ws" ws-connect="/queue/ws" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            @SourcePanel(source, queued)
+            @DestPanel(dest)
+            @QueuePanel(snap)
         </div>
     }
 }
 
-templ TaskEditPage(task models.Task) {
-    @appPage("Task Editor", fmt.Sprintf("Tasks > %s", task.Title), "Edit this task") {
-        <div>
-            <div class="flex flex-col">
-                <label for="title" class="text-xs mb-1">Title</label>
-                <input hx-post={"/edit/" + task.Id} type="text" name="title" id="title" value={ task.Title } class="bg-slate-800 border border-slate-600 rounded px-2 py-1 mb-4" />
-            </div>
-            <div class="flex flex-col">
-                <label for="description" class="text-xs mb-1">Description</label>
-                <textarea hx-post={"/edit/" + task.Id} name="description" id="description" class="bg-slate-800 border border-slate-600 rounded px-2 py-1 mb-4">{ task.Description }</textarea>
-            </div>
-        </div>
-    }
+templ QueueUpdate(snap models.QueueSnapshot, source, dest []models.Folder, queued map[string]bool) {
+    @QueuePanel(snap)
+    @SourcePanel(source, queued)
+    @DestPanel(dest)
 }
