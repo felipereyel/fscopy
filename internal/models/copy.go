@@ -24,6 +24,22 @@ type QueueSnapshot struct {
 	Current *CopyJob  `json:"current,omitempty"`
 }
 
+type QueueTag struct {
+	ID          string     `json:"id"`
+	Position    int        `json:"position"`
+	Status      CopyStatus `json:"status"`
+	BytesCopied int64      `json:"bytes_copied"`
+	TotalBytes  int64      `json:"total_bytes"`
+	Error       string     `json:"error,omitempty"`
+}
+
+func (t QueueTag) Percent() float64 {
+	if t.TotalBytes <= 0 {
+		return 0
+	}
+	return float64(t.BytesCopied) / float64(t.TotalBytes) * 100
+}
+
 func (j CopyJob) Percent() float64 {
 	if j.TotalBytes <= 0 {
 		return 0

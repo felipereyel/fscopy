@@ -21,10 +21,6 @@ func (cc *CopyController) Cancel(id string) error {
 	return cc.svc.Cancel(id)
 }
 
-func (cc *CopyController) Clear() {
-	cc.svc.Clear()
-}
-
 func (cc *CopyController) Snapshot() models.QueueSnapshot {
 	return cc.svc.Snapshot()
 }

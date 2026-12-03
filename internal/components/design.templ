@@ -78,9 +78,15 @@ templ refreshIcon() {
     </svg>
 }
 
-templ clearIcon() {
-    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-2.437-1.932L4.5 7h15M10 11v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+templ hourglassIcon() {
+    <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9" />
+    </svg>
+}
+
+templ errorIcon() {
+    <svg class="h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
     </svg>
 }
 
@@ -90,120 +96,135 @@ templ plusIcon() {
     </svg>
 }
 
-templ SourcePanel(folders []models.Folder, queued map[string]bool) {
-    <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
-        <form hx-post="/queue" hx-swap="none">
-            <div class="flex flex-row justify-between items-center mb-2">
-                <h2 class="text-xl">Source</h2>
-                <div class="flex items-center space-x-2">
-                    <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
-                    <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
+templ queueTag(tag models.QueueTag) {
+    <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+        @hourglassIcon()
+        <span>{ fmt.Sprintf("#%d", tag.Position) }</span>
+    </button>
+}
+
+templ errorTag(tag models.QueueTag) {
+    <button type="button" title={ tag.Error } aria-label="Dismiss error" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="flex items-center space-x-1 text-xs px-2 py-1 rounded bg-red-900 text-red-300 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+        @errorIcon()
+        <span>error</span>
+    </button>
+}
+
+templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
+    if hasTag {
+        if tag.Status == models.StatusRunning {
+            <div class="flex flex-col">
+                <div class="flex flex-row justify-between items-center">
+                    <span>{folder.Name}</span>
+                    @queueTag(tag)
+                </div>
+                <div id={ "srcbar-" + folder.Name } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
+                    <div class="bg-blue-600 h-1.5 rounded" style={ fmt.Sprintf("width: %.1f%%", tag.Percent()) }></div>
                 </div>
             </div>
-            <ul class="border border-slate-600 rounded overflow-y-auto max-h-96 shadow-md">
-                if len(folders) > 0 {
-                    for _, folder := range folders {
-                        <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
-                            if queued[folder.Name] {
-                                <div class="flex items-center space-x-2 text-amber-400">
-                                    <svg class="h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9" />
-                                    </svg>
-                                    <span class="text-white">{folder.Name}</span>
-                                </div>
-                            } else {
-                                <label class="flex items-center space-x-2">
-                                    <input type="checkbox" name="paths" value={folder.Name} class="rounded border-slate-600 bg-slate-700" />
-                                    <span>{folder.Name}</span>
-                                </label>
-                            }
-                        </li>
-                    }
-                } else {
-                    <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
-                }
-            </ul>
-        </form>
+        } else if tag.Status == models.StatusError {
+            <div class="flex flex-row justify-between items-center">
+                <span class="text-red-400">{folder.Name}</span>
+                @errorTag(tag)
+            </div>
+        } else {
+            <div class="flex flex-row justify-between items-center">
+                <span>{folder.Name}</span>
+                @queueTag(tag)
+            </div>
+        }
+    } else {
+        <label class="flex items-center space-x-2">
+            <input type="checkbox" name="paths" value={folder.Name} class="rounded border-slate-600 bg-slate-700" />
+            <span>{folder.Name}</span>
+        </label>
+    }
+}
+
+templ SourceRowOob(folder models.Folder, hasTag bool, tag models.QueueTag) {
+    <li id={ "srcrow-" + folder.Name } hx-swap-oob="true" class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+        @sourceRowInner(folder, hasTag, tag)
+    </li>
+}
+
+templ SourceBarOob(name string, tag models.QueueTag) {
+    <div id={ "srcbar-" + name } hx-swap-oob="true" class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
+        <div class="bg-blue-600 h-1.5 rounded" style={ fmt.Sprintf("width: %.1f%%", tag.Percent()) }></div>
     </div>
 }
 
-templ DestPanel(folders []models.Folder) {
-    <div id="dest" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+templ sourcePanelInner(folders []models.Folder, queue map[string]models.QueueTag) {
+    <form hx-post="/queue" hx-swap="none">
         <div class="flex flex-row justify-between items-center mb-2">
-            <h2 class="text-xl">Destination</h2>
-            <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" title="Refresh" aria-label="Refresh" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
+            <h2 class="text-xl">Source</h2>
+            <div class="flex items-center space-x-2">
+                <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
+                <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
+            </div>
         </div>
-        <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+        <ul class="border border-slate-600 rounded overflow-y-auto max-h-96 shadow-md">
             if len(folders) > 0 {
                 for _, folder := range folders {
-                    <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">{folder.Name}</li>
+                    <li id={ "srcrow-" + folder.Name } class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+                        if tag, ok := queue[folder.Name]; ok {
+                            @sourceRowInner(folder, true, tag)
+                        } else {
+                            @sourceRowInner(folder, false, models.QueueTag{})
+                        }
+                    </li>
                 }
             } else {
                 <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
             }
         </ul>
+    </form>
+}
+
+templ SourcePanel(folders []models.Folder, queue map[string]models.QueueTag) {
+    <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+        @sourcePanelInner(folders, queue)
     </div>
 }
 
-templ QueuePanel(snap models.QueueSnapshot) {
-    <div id="queue" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-4">
-        <div class="flex flex-row justify-between items-center mb-2">
-            <h2 class="text-xl">Queue</h2>
-            <button type="button" title="Clear" aria-label="Clear" hx-post="/queue/clear" hx-swap="none" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@clearIcon()</button>
-        </div>
-        if snap.Current != nil {
-            <div class="mb-4">
-                <div class="flex flex-row justify-between text-xs mb-1">
-                    <span>{snap.Current.Name}</span>
-                    <span>{fmt.Sprintf("%d / %d bytes", snap.Current.BytesCopied, snap.Current.TotalBytes)}</span>
-                </div>
-                <div class="w-full bg-slate-700 rounded h-2">
-                    <div class="bg-blue-600 h-2 rounded" style={ fmt.Sprintf("width: %.1f%%", snap.Current.Percent()) }></div>
-                </div>
-            </div>
-        }
-        <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
-            if len(snap.Jobs) > 0 {
-                for _, job := range snap.Jobs {
-                    <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
-                        <div class="flex flex-row justify-between items-center">
-                            <div class="flex items-center space-x-2">
-                                if job.Active() {
-                                    <svg class="h-4 w-4 text-amber-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 3h12M6 21h12M7 3c0 5 5 6 5 9s-5 4-5 9m10-18c0 5-5 6-5 9s5 4 5 9" />
-                                    </svg>
-                                }
-                                <span>{job.Name}</span>
-                                <span class="text-xs text-gray-400">{string(job.Status)}</span>
-                            </div>
-                            if job.Active() {
-                                <button hx-post={"/queue/cancel/" + job.ID} hx-swap="none" class="text-xs px-2 py-1 bg-red-700 hover:bg-red-600 rounded">Cancel</button>
-                            }
-                        </div>
-                        if job.Error != "" {
-                            <p class="text-xs text-red-400 mt-1">{job.Error}</p>
-                        }
-                    </li>
-                }
-            } else {
-                <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>Empty queue</span></li>
+templ SourcePanelOob(folders []models.Folder, queue map[string]models.QueueTag) {
+    <div id="source" hx-swap-oob="true" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+        @sourcePanelInner(folders, queue)
+    </div>
+}
+
+templ DestPanel(folders []models.Folder) {
+    <div id="dest" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+        @destPanelInner(folders)
+    </div>
+}
+
+templ DestPanelOob(folders []models.Folder) {
+    <div id="dest" hx-swap-oob="true" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
+        @destPanelInner(folders)
+    </div>
+}
+
+templ destPanelInner(folders []models.Folder) {
+    <div class="flex flex-row justify-between items-center mb-2">
+        <h2 class="text-xl">Destination</h2>
+        <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" title="Refresh" aria-label="Refresh" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
+    </div>
+    <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
+        if len(folders) > 0 {
+            for _, folder := range folders {
+                <li class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">{folder.Name}</li>
             }
-        </ul>
-    </div>
+        } else {
+            <li class="px-4 py-2 border border-slate-600 border-dashed rounded"><span>No folders</span></li>
+        }
+    </ul>
 }
 
-templ HomePage(source, dest []models.Folder, snap models.QueueSnapshot, queued map[string]bool) {
+templ HomePage(source, dest []models.Folder, queue map[string]models.QueueTag) {
     @page("File Copy", "fscopy", "Copy folders from source to destination") {
         <div hx-ext="ws" ws-connect="/queue/ws" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            @SourcePanel(source, queued)
+            @SourcePanel(source, queue)
             @DestPanel(dest)
-            @QueuePanel(snap)
         </div>
     }
-}
-
-templ QueueUpdate(snap models.QueueSnapshot, source, dest []models.Folder, queued map[string]bool) {
-    @SourcePanel(source, queued)
-    @DestPanel(dest)
-    @QueuePanel(snap)
 }

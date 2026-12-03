@@ -19,7 +19,6 @@ var (
 type Service interface {
 	Enqueue(name string) error
 	Cancel(id string) error
-	Clear()
 	Snapshot() models.QueueSnapshot
 	Subscribe() (<-chan models.QueueSnapshot, func())
 	Close()
@@ -123,10 +122,8 @@ func (s *service) process(job *models.CopyJob) {
 	current := s.find(job.ID)
 	if current != nil {
 		switch {
-		case err == nil:
-			current.Status = models.StatusDone
-		case errors.Is(err, context.Canceled):
-			current.Status = models.StatusCanceled
+		case err == nil, errors.Is(err, context.Canceled):
+			s.removeLocked(job.ID)
 		default:
 			current.Status = models.StatusError
 			current.Error = err.Error()
@@ -150,7 +147,14 @@ func (s *service) Enqueue(name string) error {
 		}
 	}
 
-	s.jobs = append(s.jobs, &models.CopyJob{
+	kept := s.jobs[:0]
+	for _, job := range s.jobs {
+		if job.Name == name && job.Status == models.StatusError {
+			continue
+		}
+		kept = append(kept, job)
+	}
+	s.jobs = append(kept, &models.CopyJob{
 		ID:     models.GenerateId(),
 		Name:   name,
 		Status: models.StatusQueued,
@@ -167,18 +171,20 @@ func (s *service) Cancel(id string) error {
 	s.mu.Lock()
 	found := false
 	var cancel context.CancelFunc
+	kept := s.jobs[:0]
 	for _, job := range s.jobs {
 		if job.ID != id {
+			kept = append(kept, job)
 			continue
 		}
 		found = true
 		switch job.Status {
-		case models.StatusQueued:
-			job.Status = models.StatusCanceled
 		case models.StatusRunning:
+			kept = append(kept, job)
 			cancel = s.cancel
 		}
 	}
+	s.jobs = kept
 	snap := s.snapshotLocked()
 	s.mu.Unlock()
 
@@ -190,21 +196,6 @@ func (s *service) Cancel(id string) error {
 	}
 	s.publish(snap)
 	return nil
-}
-
-func (s *service) Clear() {
-	s.mu.Lock()
-	kept := s.jobs[:0]
-	for _, job := range s.jobs {
-		if job.Active() {
-			kept = append(kept, job)
-		}
-	}
-	s.jobs = kept
-	snap := s.snapshotLocked()
-	s.mu.Unlock()
-
-	s.publish(snap)
 }
 
 func (s *service) Snapshot() models.QueueSnapshot {
@@ -249,6 +240,16 @@ func (s *service) find(id string) *models.CopyJob {
 		}
 	}
 	return nil
+}
+
+func (s *service) removeLocked(id string) {
+	kept := s.jobs[:0]
+	for _, job := range s.jobs {
+		if job.ID != id {
+			kept = append(kept, job)
+		}
+	}
+	s.jobs = kept
 }
 
 func (s *service) snapshotLocked() models.QueueSnapshot {

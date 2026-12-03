@@ -36,12 +36,13 @@ go tool air serve
 `SRC_FOLDER` and `DEST_FOLDER` are mandatory. `PORT` is optional (default `3000`). `COPY_THROTTLE_MS` is optional (default `0`) and delays each ~64KiB chunk — useful for seeing queue progress on fast disks.
 
 ## Behavior
-- Three panels side by side: destination (1) / source (2) / queue (1).
-- Pick source folders with the checkboxes and `Add to queue`; single copies go through the queue as well, to keep processing consistent.
-- One copy runs at a time. The queue shows an hourglass for queued/running items and a progress bar (total bytes) for the current copy.
+- Source and destination panels side by side; the queue lives inline in the source list.
+- Pick source folders with the checkboxes and add them to the queue; single copies go through the queue as well, to keep processing consistent.
+- One copy runs at a time. Queued folders swap their checkbox for a tag with an hourglass and the queue position — hovering turns it red and clicking removes the folder from the queue (cancels it if already running).
+- The folder being transferred shows a progress bar on its row.
+- Finished copies leave the queue automatically; failed copies stay flagged in red until dismissed.
 - The same folder cannot be queued twice while queued/running; it can be re-queued after it finishes.
-- `Cancel` removes queued items and best-effort aborts the running copy between chunks; `Clear` removes finished items.
-- Source and destination panels have a `Refresh` button; queue, source and destination all live-update over websockets.
+- Source and destination panels have a `Refresh` button; source and destination both live-update over websockets.
 - Websockets are for information only — every command is a plain REST post.
 - Copies merge into existing destination folders, overwriting files with the same path; other destination files are left untouched. Symlinks and non-regular files are skipped.
 - Source and destination folders come from env vars (`SRC_FOLDER`, `DEST_FOLDER`) and can live on different drives, NFS mounts, etc.

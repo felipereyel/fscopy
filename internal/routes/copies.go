@@ -2,12 +2,16 @@ package routes
 
 import (
 	"errors"
+	"fmt"
+	"strings"
 	"time"
 
 	"goth/internal/components"
 	"goth/internal/controllers"
+	"goth/internal/models"
 	copysvc "goth/internal/services/copy"
 
+	"github.com/a-h/templ"
 	"github.com/gofiber/contrib/v3/websocket"
 	"github.com/gofiber/fiber/v3"
 )
@@ -37,11 +41,6 @@ func cancelHandler(cc *controllers.CopyController, c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusOK)
 }
 
-func clearHandler(cc *controllers.CopyController, c fiber.Ctx) error {
-	cc.Clear()
-	return c.SendStatus(fiber.StatusOK)
-}
-
 func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileController, conn *websocket.Conn) {
 	defer conn.Close()
 
@@ -61,6 +60,7 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 	ticker := time.NewTicker(500 * time.Millisecond)
 	defer ticker.Stop()
 
+	diff := newWSDiff()
 	for {
 		var snap = cc.Snapshot()
 		select {
@@ -86,8 +86,81 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 			return
 		}
 
-		if err := sendPageWS(conn, components.QueueUpdate(snap, source, dest, queuedNames(snap))); err != nil {
+		if err := sendPartsWS(conn, diff.apply(snap, source, dest)); err != nil {
 			return
 		}
 	}
+}
+
+type wsDiff struct {
+	rows     map[string]string
+	bars     map[string][2]int64
+	srcKeys  string
+	destKeys string
+}
+
+func newWSDiff() *wsDiff {
+	return &wsDiff{
+		rows: make(map[string]string),
+		bars: make(map[string][2]int64),
+	}
+}
+
+func rowSignature(hasTag bool, tag models.QueueTag) string {
+	if !hasTag {
+		return "none"
+	}
+	return fmt.Sprintf("%s|%d|%s|%s", tag.Status, tag.Position, tag.Error, tag.ID)
+}
+
+func folderKeys(folders []models.Folder) string {
+	names := make([]string, 0, len(folders))
+	for _, folder := range folders {
+		names = append(names, folder.Name)
+	}
+	return strings.Join(names, "\x00")
+}
+
+func (d *wsDiff) apply(snap models.QueueSnapshot, source, dest []models.Folder) []templ.Component {
+	tags := queueTags(snap)
+	parts := make([]templ.Component, 0, len(source)+2)
+
+	if srcKeys := folderKeys(source); srcKeys != d.srcKeys {
+		parts = append(parts, components.SourcePanelOob(source, tags))
+		d.srcKeys = srcKeys
+		d.rows = make(map[string]string)
+		d.bars = make(map[string][2]int64)
+		for _, folder := range source {
+			tag, ok := tags[folder.Name]
+			d.rows[folder.Name] = rowSignature(ok, tag)
+			if ok && tag.Status == models.StatusRunning {
+				d.bars[folder.Name] = [2]int64{tag.BytesCopied, tag.TotalBytes}
+			}
+		}
+	} else {
+		for _, folder := range source {
+			tag, ok := tags[folder.Name]
+			sig := rowSignature(ok, tag)
+			if d.rows[folder.Name] != sig {
+				parts = append(parts, components.SourceRowOob(folder, ok, tag))
+				d.rows[folder.Name] = sig
+			}
+			if ok && tag.Status == models.StatusRunning {
+				progress := [2]int64{tag.BytesCopied, tag.TotalBytes}
+				if d.bars[folder.Name] != progress {
+					parts = append(parts, components.SourceBarOob(folder.Name, tag))
+					d.bars[folder.Name] = progress
+				}
+			} else {
+				delete(d.bars, folder.Name)
+			}
+		}
+	}
+
+	if destKeys := folderKeys(dest); destKeys != d.destKeys {
+		parts = append(parts, components.DestPanelOob(dest))
+		d.destKeys = destKeys
+	}
+
+	return parts
 }

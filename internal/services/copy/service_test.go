@@ -15,6 +15,7 @@ type fakeFS struct {
 	mu      sync.Mutex
 	started chan string
 	release chan struct{}
+	fail    error
 	count   int
 }
 
@@ -26,6 +27,10 @@ func (f *fakeFS) CopyFolder(ctx context.Context, _, _, name string, _ time.Durat
 	f.mu.Lock()
 	f.count++
 	f.mu.Unlock()
+
+	if f.fail != nil {
+		return 0, f.fail
+	}
 
 	if f.started != nil {
 		f.started <- name
@@ -64,12 +69,12 @@ func TestQueueDedupeAndRequeue(t *testing.T) {
 	}
 
 	close(filesystem.release)
-	waitAllDone(t, svc, 1)
+	waitQueueEmpty(t, svc)
 
 	if err := svc.Enqueue("foo"); err != nil {
 		t.Fatal(err)
 	}
-	waitAllDone(t, svc, 2)
+	waitQueueEmpty(t, svc)
 
 	if got := filesystem.copies(); got != 2 {
 		t.Fatalf("expected 2 copies, got %d", got)
@@ -93,18 +98,42 @@ func TestCancelQueuedAndRunning(t *testing.T) {
 	if err := svc.Cancel(second.ID); err != nil {
 		t.Fatal(err)
 	}
-	waitStatus(t, svc, second.ID, models.StatusCanceled)
+	waitJobGone(t, svc, "second")
 
 	first := waitJob(t, svc, "first")
 	if err := svc.Cancel(first.ID); err != nil {
 		t.Fatal(err)
 	}
-	waitStatus(t, svc, first.ID, models.StatusCanceled)
+	waitJobGone(t, svc, "first")
 	close(filesystem.release)
 
 	if got := filesystem.copies(); got != 1 {
 		t.Fatalf("expected only the running copy to start, got %d", got)
 	}
+}
+
+func TestErrorKeptUntilDismissed(t *testing.T) {
+	filesystem := &fakeFS{fail: errors.New("boom")}
+	svc := NewWithFS("src", "dest", 0, filesystem)
+	defer svc.Close()
+
+	if err := svc.Enqueue("foo"); err != nil {
+		t.Fatal(err)
+	}
+	job := waitStatus(t, svc, "foo", models.StatusError)
+	if job.Error != "boom" {
+		t.Fatalf("unexpected error message: %q", job.Error)
+	}
+
+	if err := svc.Enqueue("foo"); err != nil {
+		t.Fatal(err)
+	}
+	job = waitStatus(t, svc, "foo", models.StatusError)
+
+	if err := svc.Cancel(job.ID); err != nil {
+		t.Fatal(err)
+	}
+	waitQueueEmpty(t, svc)
 }
 
 func TestSubscribeReceivesUpdates(t *testing.T) {
@@ -137,6 +166,7 @@ func TestSubscribeReceivesUpdates(t *testing.T) {
 	}
 
 	close(filesystem.release)
+	waitQueueEmpty(t, svc)
 }
 
 func waitStarted(t *testing.T, filesystem *fakeFS) {
@@ -163,37 +193,47 @@ func waitJob(t *testing.T, svc Service, name string) models.CopyJob {
 	return models.CopyJob{}
 }
 
-func waitStatus(t *testing.T, svc Service, id string, status models.CopyStatus) {
+func waitJobGone(t *testing.T, svc Service, name string) {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		found := false
+		for _, job := range svc.Snapshot().Jobs {
+			if job.Name == name {
+				found = true
+			}
+		}
+		if !found {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatalf("job %q still present: %+v", name, svc.Snapshot().Jobs)
+}
+
+func waitStatus(t *testing.T, svc Service, name string, status models.CopyStatus) models.CopyJob {
 	t.Helper()
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		for _, job := range svc.Snapshot().Jobs {
-			if job.ID == id && job.Status == status {
-				return
+			if job.Name == name && job.Status == status {
+				return job
 			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("job %s never reached %s: %+v", id, status, svc.Snapshot().Jobs)
+	t.Fatalf("job %q never reached %s: %+v", name, status, svc.Snapshot().Jobs)
+	return models.CopyJob{}
 }
 
-func waitAllDone(t *testing.T, svc Service, count int) {
+func waitQueueEmpty(t *testing.T, svc Service) {
 	t.Helper()
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
-		jobs := svc.Snapshot().Jobs
-		if len(jobs) == count {
-			done := true
-			for _, job := range jobs {
-				if job.Status != models.StatusDone {
-					done = false
-				}
-			}
-			if done {
-				return
-			}
+		if len(svc.Snapshot().Jobs) == 0 {
+			return
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("jobs never finished: %+v", svc.Snapshot().Jobs)
+	t.Fatalf("queue never emptied: %+v", svc.Snapshot().Jobs)
 }

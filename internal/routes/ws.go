@@ -13,10 +13,15 @@ import (
 
 type wsRouteHandler func(*controllers.CopyController, *controllers.FileController, *websocket.Conn)
 
-func sendPageWS(conn *websocket.Conn, page templ.Component) error {
+func sendPartsWS(conn *websocket.Conn, parts []templ.Component) error {
 	buf := new(bytes.Buffer)
-	if err := page.Render(context.Background(), buf); err != nil {
-		return err
+	for _, part := range parts {
+		if err := part.Render(context.Background(), buf); err != nil {
+			return err
+		}
+	}
+	if len(parts) == 0 {
+		return nil
 	}
 	return conn.WriteMessage(websocket.TextMessage, buf.Bytes())
 }
