@@ -29,6 +29,13 @@ mkdir -p fsexample/src/backups/2026-12-01
 dd if=/dev/urandom of=fsexample/src/backups/2026-12-01/dump.tar bs=1M count=2 status=none
 printf 'INSERT 1;\n' > fsexample/src/backups/2026-12-01/db.sql
 
+mkdir -p 'fsexample/src/some.folder.with.a.really.long.release-style.name.that.stretches.across.the.source.panel.2026.1080p.WEB-DL.DDP5.1.H.264'
+printf 'BIG NAME\n' > 'fsexample/src/some.folder.with.a.really.long.release-style.name.that.stretches.across.the.source.panel.2026.1080p.WEB-DL.DDP5.1.H.264/file'
+
+mkdir -p 'fsexample/src/an-even-longer-name-to-check-row-truncation-and-overlap-when-the-destination-column-squeezes-the-grid-on-medium-screens-really-long-release-style-name'
+printf 'BIG NAME\n' > 'fsexample/src/an-even-longer-name-to-check-row-truncation-and-overlap-when-the-destination-column-squeezes-the-grid-on-medium-screens-really-long-release-style-name/file'
+touch 'fsexample/src/an-even-longer-name-to-check-row-truncation-and-overlap-when-the-destination-column-squeezes-the-grid-on-medium-screens-really-long-release-style-name/tosave'
+
 printf '*\n' > fsexample/.gitignore
 
 echo "fsexample recreated:"
