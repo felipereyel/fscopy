@@ -21,7 +21,25 @@ func NewFileController(cfg config.ServerConfigs) *FileController {
 }
 
 func (fc *FileController) ListSource() ([]models.Folder, error) {
-	return fc.fs.ListFolders(fc.srcRoot)
+	source, err := fc.fs.ListFolders(fc.srcRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	dest, err := fc.fs.ListFolders(fc.destRoot)
+	if err != nil {
+		return nil, err
+	}
+
+	inDest := make(map[string]bool, len(dest))
+	for _, folder := range dest {
+		inDest[folder.Name] = true
+	}
+	for i := range source {
+		source[i].Synced = inDest[source[i].Name]
+	}
+
+	return source, nil
 }
 
 func (fc *FileController) ListDest() ([]models.Folder, error) {

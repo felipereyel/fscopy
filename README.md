@@ -42,6 +42,7 @@ go tool air serve
 - The folder being transferred shows a progress bar on its row.
 - Finished copies leave the queue automatically; failed copies stay flagged in red until dismissed.
 - Every source folder shows a folder badge on its row: arrows for `tosave`, a check for `saved`, and a crossed-out folder when there is no status file. Status files are named exactly `tosave` or `saved`, with no extension, first level only.
+- A green check circle marks source folders whose name already exists on the destination side (top-level name check only, no content comparison).
 - The same folder cannot be queued twice while queued/running; it can be re-queued after it finishes.
 - Source and destination panels have a `Refresh` button; source and destination both live-update over websockets.
 - Websockets are for information only — every command is a plain REST post.
@@ -58,7 +59,6 @@ go tool air serve
 - Add tabs for syncing multiple folder pairs (src/dest sets).
 - Add qBittorrent seeding check.
 - Add deslugify option for folder names.
-- Add a sync check and icon to items verified to exist on both src and dest (no content check — top-level name check only).
 - Update the cleanup fixture with folders that have larger names to test the UI.
 
 ### Done
@@ -67,3 +67,4 @@ go tool air serve
 - Tailwind
 - Templ
 - Folder copy queue
+- Sync check (top-level name check)

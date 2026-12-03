@@ -107,10 +107,14 @@ func newWSDiff() *wsDiff {
 }
 
 func rowSignature(hasTag bool, tag models.QueueTag, folder models.Folder) string {
-	if !hasTag {
-		return "none|" + folder.Status
+	synced := "no"
+	if folder.Synced {
+		synced = "yes"
 	}
-	return fmt.Sprintf("%s|%d|%s|%s|%s", tag.Status, tag.Position, tag.Error, tag.ID, folder.Status)
+	if !hasTag {
+		return "none|" + folder.Status + "|" + synced
+	}
+	return fmt.Sprintf("%s|%d|%s|%s|%s|%s", tag.Status, tag.Position, tag.Error, tag.ID, folder.Status, synced)
 }
 
 func folderKeys(folders []models.Folder) string {
