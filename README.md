@@ -53,6 +53,14 @@ go tool air serve
 
 ## Roadmap
 
+### Todo
+- Toggle between folder statuses with a click on the folder badge.
+- Add tabs for syncing multiple folder pairs (src/dest sets).
+- Add qBittorrent seeding check.
+- Add deslugify option for folder names.
+- Add a sync check and icon to items verified to exist on both src and dest (no content check — top-level name check only).
+- Update the cleanup fixture with folders that have larger names to test the UI.
+
 ### Done
 - Go
 - HTMx + WebSockets
