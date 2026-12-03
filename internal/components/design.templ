@@ -156,11 +156,9 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
     if hasTag {
         if tag.Status == models.StatusRunning {
             <div class="flex flex-col">
-                <div class="flex flex-row justify-between items-center gap-2">
-                    <span class="flex items-center space-x-2 min-w-0">
-                        <span class="truncate" title={folder.Name}>{folder.Name}</span>
-                        @folderBadge(folder)
-                    </span>
+                <div class="flex flex-row items-center gap-2">
+                    <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
+                    @folderBadge(folder)
                     @queueTag(tag)
                 </div>
                 <div id={ "srcbar-" + safeId(folder.Name) } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
@@ -168,26 +166,22 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
                 </div>
             </div>
         } else if tag.Status == models.StatusError {
-            <div class="flex flex-row justify-between items-center gap-2">
-                <span class="flex items-center space-x-2 min-w-0 text-red-400">
-                    <span class="truncate" title={folder.Name}>{folder.Name}</span>
-                    @folderBadge(folder)
-                </span>
+            <div class="flex flex-row items-center gap-2">
+                <span class="truncate min-w-0 flex-1 text-red-400" title={folder.Name}>{folder.Name}</span>
+                @folderBadge(folder)
                 @errorTag(tag)
             </div>
         } else {
-            <div class="flex flex-row justify-between items-center gap-2">
-                <span class="flex items-center space-x-2 min-w-0">
-                    <span class="truncate" title={folder.Name}>{folder.Name}</span>
-                    @folderBadge(folder)
-                </span>
+            <div class="flex flex-row items-center gap-2">
+                <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
+                @folderBadge(folder)
                 @queueTag(tag)
             </div>
         }
     } else {
-        <label class="flex items-center space-x-2 min-w-0">
+        <label class="flex items-center gap-2">
             <input type="checkbox" name="paths" value={folder.Name} class="shrink-0 rounded border-slate-600 bg-slate-700" />
-            <span class="truncate" title={folder.Name}>{folder.Name}</span>
+            <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
             @folderBadge(folder)
         </label>
     }
