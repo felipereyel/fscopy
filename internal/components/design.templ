@@ -2,8 +2,19 @@ package components
 
 import (
     "fmt"
+    "strings"
+
 	"goth/internal/models"
 )
+
+func safeId(name string) string {
+    return strings.Map(func(r rune) rune {
+        if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '-' || r == '_' {
+            return r
+        }
+        return '_'
+    }, name)
+}
 
 // Full Page
 
@@ -149,7 +160,7 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
                     <span class="flex items-center space-x-2">{folder.Name}@folderBadge(folder)</span>
                     @queueTag(tag)
                 </div>
-                <div id={ "srcbar-" + folder.Name } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
+                <div id={ "srcbar-" + safeId(folder.Name) } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
                     <div class="bg-blue-600 h-1.5 rounded" style={ fmt.Sprintf("width: %.1f%%", tag.Percent()) }></div>
                 </div>
             </div>
@@ -174,13 +185,13 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
 }
 
 templ SourceRowOob(folder models.Folder, hasTag bool, tag models.QueueTag) {
-    <li id={ "srcrow-" + folder.Name } hx-swap-oob="true" class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+    <li id={ "srcrow-" + safeId(folder.Name) } hx-swap-oob="true" class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
         @sourceRowInner(folder, hasTag, tag)
     </li>
 }
 
 templ SourceBarOob(name string, tag models.QueueTag) {
-    <div id={ "srcbar-" + name } hx-swap-oob="true" class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
+    <div id={ "srcbar-" + safeId(name) } hx-swap-oob="true" class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
         <div class="bg-blue-600 h-1.5 rounded" style={ fmt.Sprintf("width: %.1f%%", tag.Percent()) }></div>
     </div>
 }
@@ -197,7 +208,7 @@ templ sourcePanelInner(folders []models.Folder, queue map[string]models.QueueTag
         <ul class="border border-slate-600 rounded overflow-y-auto max-h-96 shadow-md">
             if len(folders) > 0 {
                 for _, folder := range folders {
-                    <li id={ "srcrow-" + folder.Name } class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
+                    <li id={ "srcrow-" + safeId(folder.Name) } class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
                         if tag, ok := queue[folder.Name]; ok {
                             @sourceRowInner(folder, true, tag)
                         } else {
