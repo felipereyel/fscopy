@@ -22,10 +22,6 @@ go.work
 # Secrets
 .env
 
-# Database
-db.sqlite3
-db.sqlite
-
 # Air
 tmp
 

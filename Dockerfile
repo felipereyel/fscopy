@@ -1,5 +1,5 @@
 # Build the Go binary
-FROM golang:1.25-alpine AS goapp
+FROM golang:1.26-alpine AS goapp
 
 WORKDIR /app
 

@@ -2,13 +2,11 @@ package routes
 
 import (
 	"goth/internal/embeded"
-	"net/http"
 
-	"github.com/gofiber/fiber/v2/middleware/filesystem"
+	"github.com/gofiber/fiber/v3/middleware/static"
 )
 
-var staticsHandler = filesystem.New(filesystem.Config{
-	Root:       http.FS(embeded.Statics),
-	PathPrefix: "statics",
-	MaxAge:     60 * 60,
+var staticsHandler = static.New("statics", static.Config{
+	FS:     embeded.Statics,
+	MaxAge: 60 * 60,
 })

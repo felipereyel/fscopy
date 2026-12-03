@@ -1,61 +1,56 @@
 package controllers
 
 import (
-	"database/sql"
+	"errors"
 	"goth/internal/models"
-	"goth/internal/repositories/database"
+	"goth/internal/repositories/store"
 
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type TaskController struct {
-	DbRepo database.Database
+	storeRepo store.Store
 }
 
-func NewTaskController(dbRepo database.Database) *TaskController {
+func NewTaskController(storeRepo store.Store) *TaskController {
 	return &TaskController{
-		DbRepo: dbRepo,
+		storeRepo: storeRepo,
 	}
 }
 
-func (tc *TaskController) CreateTask(ownerId string) (models.Task, error) {
+func (tc *TaskController) CreateTask() (models.Task, error) {
 	task := models.Task{
 		Id:          models.GenerateId(),
 		Title:       "New Task",
 		Description: "New Task Description",
-		OwnerId:     ownerId,
 	}
-	return task, tc.DbRepo.CreateTask(task)
+	return task, tc.storeRepo.CreateTask(task)
 }
 
-func (tc *TaskController) ListTasks(ownerId string) ([]models.Task, error) {
-	return tc.DbRepo.ListTasksByOwner(ownerId)
+func (tc *TaskController) ListTasks() ([]models.Task, error) {
+	return tc.storeRepo.ListTasks()
 }
 
-func (tc *TaskController) RetrieveTask(ownerId, taskId string) (models.Task, error) {
-	task, err := tc.DbRepo.RetrieveTaskById(taskId)
+func (tc *TaskController) RetrieveTask(taskId string) (models.Task, error) {
+	task, err := tc.storeRepo.RetrieveTaskById(taskId)
 	if err != nil {
-		if err == sql.ErrNoRows {
+		if errors.Is(err, store.ErrNotFound) {
 			return models.EmptyTask, fiber.ErrNotFound
 		}
 
 		return models.EmptyTask, err
 	}
 
-	if task.OwnerId != ownerId {
-		return models.EmptyTask, fiber.ErrNotFound
-	}
-
 	return task, nil
 }
 
-func (tc *TaskController) DeleteTask(ownerId, taskId string) error {
-	_, err := tc.RetrieveTask(ownerId, taskId)
+func (tc *TaskController) DeleteTask(taskId string) error {
+	_, err := tc.RetrieveTask(taskId)
 	if err != nil {
 		return err
 	}
 
-	return tc.DbRepo.DeleteTask(taskId)
+	return tc.storeRepo.DeleteTask(taskId)
 }
 
 type TaskChange struct {
@@ -63,8 +58,8 @@ type TaskChange struct {
 	Description string `json:"description"`
 }
 
-func (tc *TaskController) UpdateTask(ownerId, taskId string, changes TaskChange) error {
-	task, err := tc.RetrieveTask(ownerId, taskId)
+func (tc *TaskController) UpdateTask(taskId string, changes TaskChange) error {
+	task, err := tc.RetrieveTask(taskId)
 	if err != nil {
 		return err
 	}
@@ -77,5 +72,5 @@ func (tc *TaskController) UpdateTask(ownerId, taskId string, changes TaskChange)
 		task.Description = changes.Description
 	}
 
-	return tc.DbRepo.UpdateTask(task)
+	return tc.storeRepo.UpdateTask(task)
 }
