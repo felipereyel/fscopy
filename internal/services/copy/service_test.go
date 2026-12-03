@@ -23,6 +23,14 @@ func (f *fakeFS) ListFolders(string) ([]models.Folder, error) {
 	return nil, nil
 }
 
+func (f *fakeFS) FolderStatus(string, string) (string, error) {
+	return "", nil
+}
+
+func (f *fakeFS) SetFolderStatus(string, string, string) error {
+	return nil
+}
+
 func (f *fakeFS) CopyFolder(ctx context.Context, _, _, name string, onProgress repo.ProgressFunc) (int64, error) {
 	f.mu.Lock()
 	f.count++

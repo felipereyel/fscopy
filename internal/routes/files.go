@@ -5,6 +5,7 @@ import (
 	"goth/internal/config"
 	"goth/internal/controllers"
 	"goth/internal/models"
+	"net/url"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -69,4 +70,47 @@ func panelsHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx)
 	}
 
 	return sendPage(c, components.PanelsGrid(entry.cfg.Name, source, dest, queueTags(cc.Snapshot(), entry.cfg.Name)))
+}
+
+// cycleStatus advances the folder marker: none -> tosave -> saved -> none.
+func cycleStatus(status string) string {
+	switch status {
+	case models.FolderStatusToSave:
+		return models.FolderStatusSaved
+	case models.FolderStatusSaved:
+		return ""
+	default:
+		return models.FolderStatusToSave
+	}
+}
+
+func statusHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx) error {
+	folder, err := url.PathUnescape(c.Params("folder"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid folder name")
+	}
+
+	current, err := entry.fc.FolderStatus(folder)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid folder name")
+	}
+
+	if err := entry.fc.SetStatus(folder, cycleStatus(current)); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+
+	folders, err := entry.fc.ListSource()
+	if err != nil {
+		return err
+	}
+
+	tags := queueTags(cc.Snapshot(), entry.cfg.Name)
+	for _, f := range folders {
+		if f.Name == folder {
+			tag, ok := tags[f.Name]
+			return sendPage(c, components.SourceRowOob(entry.cfg.Name, f, ok, tag))
+		}
+	}
+
+	return fiber.NewError(fiber.StatusNotFound, "folder not found")
 }

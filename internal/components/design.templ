@@ -2,6 +2,7 @@ package components
 
 import (
     "fmt"
+    "net/url"
     "strings"
 
 	"goth/internal/config"
@@ -140,13 +141,13 @@ templ syncedBadge(folder models.Folder) {
     }
 }
 
-templ folderBadge(folder models.Folder) {
+templ folderBadge(pair string, folder models.Folder) {
     if folder.Status == models.FolderStatusSaved {
-        <span title="saved" aria-label="saved" class="shrink-0 text-green-400">@folderCheckIcon()</span>
+        <button type="button" title="saved — click to clear status" aria-label="saved" hx-post={ "/p/" + pair + "/status/" + url.PathEscape(folder.Name) } hx-swap="none" class="shrink-0 text-green-400 hover:text-green-300">@folderCheckIcon()</button>
     } else if folder.Status == models.FolderStatusToSave {
-        <span title="tosave" aria-label="tosave" class="shrink-0 text-amber-400">@folderArrowsIcon()</span>
+        <button type="button" title="tosave — click to mark saved" aria-label="tosave" hx-post={ "/p/" + pair + "/status/" + url.PathEscape(folder.Name) } hx-swap="none" class="shrink-0 text-amber-400 hover:text-amber-300">@folderArrowsIcon()</button>
     } else {
-        <span title="no status" aria-label="no status" class="shrink-0 text-slate-500">@folderCancelIcon()</span>
+        <button type="button" title="no status — click to mark tosave" aria-label="no status" hx-post={ "/p/" + pair + "/status/" + url.PathEscape(folder.Name) } hx-swap="none" class="shrink-0 text-slate-500 hover:text-slate-400">@folderCancelIcon()</button>
     }
 }
 
@@ -171,7 +172,7 @@ templ sourceRowInner(pair string, folder models.Folder, hasTag bool, tag models.
                 <div class="flex flex-row items-center gap-2">
                     <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
                     @syncedBadge(folder)
-                    @folderBadge(folder)
+                    @folderBadge(pair, folder)
                     @queueTag(pair, tag)
                 </div>
                 <div id={ "srcbar-" + safeId(folder.Name) } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
@@ -182,14 +183,14 @@ templ sourceRowInner(pair string, folder models.Folder, hasTag bool, tag models.
             <div class="flex flex-row items-center gap-2">
                 <span class="truncate min-w-0 flex-1 text-red-400" title={folder.Name}>{folder.Name}</span>
                 @syncedBadge(folder)
-                @folderBadge(folder)
+                @folderBadge(pair, folder)
                 @errorTag(pair, tag)
             </div>
         } else {
             <div class="flex flex-row items-center gap-2">
                 <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
                 @syncedBadge(folder)
-                @folderBadge(folder)
+                @folderBadge(pair, folder)
                 @queueTag(pair, tag)
             </div>
         }
@@ -198,7 +199,7 @@ templ sourceRowInner(pair string, folder models.Folder, hasTag bool, tag models.
             <input type="checkbox" name="paths" value={folder.Name} class="shrink-0 rounded border-slate-600 bg-slate-700" />
             <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
             @syncedBadge(folder)
-            @folderBadge(folder)
+            @folderBadge(pair, folder)
         </label>
     }
 }

@@ -35,6 +35,7 @@ func Init(app *fiber.App, cfg config.ServerConfigs) {
 		app.Get("/p/"+name+"/panels", func(c fiber.Ctx) error { return panelsHandler(entry, cc, c) })
 		app.Post("/p/"+name+"/queue", func(c fiber.Ctx) error { return enqueueHandler(entry, cc, c) })
 		app.Post("/p/"+name+"/queue/cancel/:id", func(c fiber.Ctx) error { return cancelHandler(cc, c) })
+		app.Post("/p/"+name+"/status/:folder", func(c fiber.Ctx) error { return statusHandler(entry, cc, c) })
 		app.Get("/p/"+name+"/queue/ws", wsUpgrade, bindWSCtx(cc, entry.fc, entry.cfg, wsQueueHandler))
 	}
 

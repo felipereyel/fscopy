@@ -16,6 +16,8 @@ type ProgressFunc func(copied, total int64)
 
 type FS interface {
 	ListFolders(root string) ([]models.Folder, error)
+	FolderStatus(root, name string) (string, error)
+	SetFolderStatus(root, name, status string) error
 	CopyFolder(ctx context.Context, srcRoot, destRoot, name string, onProgress ProgressFunc) (int64, error)
 }
 
@@ -52,6 +54,38 @@ func folderStatus(root, name string) string {
 		}
 	}
 	return ""
+}
+
+func (f *osFS) FolderStatus(root, name string) (string, error) {
+	if err := validateName(name); err != nil {
+		return "", err
+	}
+	return folderStatus(root, name), nil
+}
+
+func (f *osFS) SetFolderStatus(root, name, status string) error {
+	if err := validateName(name); err != nil {
+		return err
+	}
+	if status != models.FolderStatusToSave && status != models.FolderStatusSaved && status != "" {
+		return errors.New("invalid folder status")
+	}
+
+	dir := filepath.Join(root, name)
+	for _, marker := range []string{models.FolderStatusToSave, models.FolderStatusSaved} {
+		if err := os.Remove(filepath.Join(dir, marker)); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+
+	if status == "" {
+		return nil
+	}
+	file, err := os.Create(filepath.Join(dir, status))
+	if err != nil {
+		return err
+	}
+	return file.Close()
 }
 
 func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, onProgress ProgressFunc) (int64, error) {

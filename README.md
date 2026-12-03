@@ -42,7 +42,7 @@ go tool air serve
 - One copy runs at a time. Queued folders swap their checkbox for a tag with an hourglass and the queue position — hovering turns it red and clicking removes the folder from the queue (cancels it if already running).
 - The folder being transferred shows a progress bar on its row.
 - Finished copies leave the queue automatically; failed copies stay flagged in red until dismissed.
-- Every source folder shows a folder badge on its row: arrows for `tosave`, a check for `saved`, and a crossed-out folder when there is no status file. Status files are named exactly `tosave` or `saved`, with no extension, first level only.
+- Every source folder shows a folder badge on its row: arrows for `tosave`, a check for `saved`, and a crossed-out folder when there is no status file. Status files are named exactly `tosave` or `saved`, with no extension, first level only. Clicking the badge cycles the status (none -> `tosave` -> `saved` -> none) by creating/removing the marker files.
 - A green check circle marks source folders whose name already exists on the destination side (top-level name check only, no content comparison).
 - The same folder cannot be queued twice while queued/running; it can be re-queued after it finishes.
 - The tab bar has a single `Refresh` action that reloads both panels of the active pair; both also live-update over websockets.
@@ -56,6 +56,5 @@ go tool air serve
 ## Roadmap
 
 ### Todo
-- Toggle between folder statuses with a click on the folder badge.
 - Add qBittorrent seeding check.
 - Add deslugify option for folder names.

@@ -45,3 +45,11 @@ func (fc *FileController) ListSource() ([]models.Folder, error) {
 func (fc *FileController) ListDest() ([]models.Folder, error) {
 	return fc.fs.ListFolders(fc.destRoot)
 }
+
+func (fc *FileController) FolderStatus(folder string) (string, error) {
+	return fc.fs.FolderStatus(fc.srcRoot, folder)
+}
+
+func (fc *FileController) SetStatus(folder, status string) error {
+	return fc.fs.SetFolderStatus(fc.srcRoot, folder, status)
+}
