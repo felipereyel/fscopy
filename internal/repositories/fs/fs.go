@@ -57,14 +57,14 @@ func folderStatus(root, name string) string {
 }
 
 func (f *osFS) FolderStatus(root, name string) (string, error) {
-	if err := validateName(name); err != nil {
+	if err := ValidateName(name); err != nil {
 		return "", err
 	}
 	return folderStatus(root, name), nil
 }
 
 func (f *osFS) SetFolderStatus(root, name, status string) error {
-	if err := validateName(name); err != nil {
+	if err := ValidateName(name); err != nil {
 		return err
 	}
 	if status != models.FolderStatusToSave && status != models.FolderStatusSaved && status != "" {
@@ -89,7 +89,7 @@ func (f *osFS) SetFolderStatus(root, name, status string) error {
 }
 
 func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, onProgress ProgressFunc) (int64, error) {
-	if err := validateName(name); err != nil {
+	if err := ValidateName(name); err != nil {
 		return 0, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -135,7 +135,7 @@ func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, o
 		if err != nil {
 			return err
 		}
-		out, err := os.OpenFile(target, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mode().Perm())
+		out, err := openDest(target, info.Mode().Perm())
 		if err != nil {
 			in.Close()
 			return err
@@ -167,7 +167,7 @@ func (f *osFS) CopyFolder(ctx context.Context, srcRoot, destRoot, name string, o
 	return copied, err
 }
 
-func validateName(name string) error {
+func ValidateName(name string) error {
 	if name == "" || name == "." || name == ".." || name != filepath.Base(name) || strings.ContainsAny(name, `/\`) {
 		return errors.New("invalid folder name")
 	}

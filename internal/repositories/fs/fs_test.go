@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"testing"
 
 	"goth/internal/models"
@@ -96,4 +97,46 @@ func readFile(t *testing.T, path string) string {
 		t.Fatal(err)
 	}
 	return string(data)
+}
+
+func TestValidateName(t *testing.T) {
+	for _, name := range []string{"", ".", "..", "../escape", "a/b", `a\b`, "/abs"} {
+		if err := ValidateName(name); err == nil {
+			t.Errorf("expected rejection of %q", name)
+		}
+	}
+	for _, name := range []string{"foo", "foo bar", "..dots"} {
+		if err := ValidateName(name); err != nil {
+			t.Errorf("expected acceptance of %q, got %v", name, err)
+		}
+	}
+}
+
+func TestCopyFolderRefusesDestSymlink(t *testing.T) {
+	if runtime.GOOS != "linux" {
+		t.Skip("O_NOFOLLOW protection is linux-only")
+	}
+	src := t.TempDir()
+	dest := t.TempDir()
+	writeFile(t, filepath.Join(src, "foo", "file"), "content")
+
+	outside := filepath.Join(dest, "outside")
+	writeFile(t, outside, "original")
+	if err := os.MkdirAll(filepath.Join(dest, "foo"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, filepath.Join(dest, "foo", "file")); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := New().CopyFolder(context.Background(), src, dest, "foo", nil); err == nil {
+		t.Fatal("expected symlinked destination file to be refused")
+	}
+	data, err := os.ReadFile(outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(data) != "original" {
+		t.Fatalf("symlink was followed, target content: %q", data)
+	}
 }

@@ -13,7 +13,10 @@ import (
 var (
 	ErrAlreadyQueued = errors.New("folder already in queue")
 	ErrNotFound      = errors.New("copy job not found")
+	ErrQueueFull     = errors.New("copy queue is full")
 )
+
+const maxQueuedJobs = 128
 
 type Service interface {
 	Enqueue(pair, srcRoot, destRoot, name string) error
@@ -133,6 +136,10 @@ func (s *service) process(job *models.CopyJob) {
 
 func (s *service) Enqueue(pair, srcRoot, destRoot, name string) error {
 	s.mu.Lock()
+	if len(s.jobs) >= maxQueuedJobs {
+		s.mu.Unlock()
+		return ErrQueueFull
+	}
 	for _, job := range s.jobs {
 		if job.Pair == pair && job.Name == name && (job.Status == models.StatusQueued || job.Status == models.StatusRunning) {
 			s.mu.Unlock()

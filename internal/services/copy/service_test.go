@@ -3,6 +3,7 @@ package copy
 import (
 	"context"
 	"errors"
+	"fmt"
 	"sync"
 	"testing"
 	"time"
@@ -286,4 +287,27 @@ func waitQueueEmpty(t *testing.T, svc Service) {
 		time.Sleep(5 * time.Millisecond)
 	}
 	t.Fatalf("queue never emptied: %+v", svc.Snapshot().Jobs)
+}
+
+func TestQueueFull(t *testing.T) {
+	filesystem := &fakeFS{started: make(chan string, maxQueuedJobs+2), release: make(chan struct{})}
+	svc := NewWithFS(filesystem)
+	defer svc.Close()
+
+	if err := svc.Enqueue("main", "src", "dest", "running"); err != nil {
+		t.Fatal(err)
+	}
+	waitStarted(t, filesystem)
+
+	for i := 0; i < maxQueuedJobs-1; i++ {
+		if err := svc.Enqueue("main", "src", "dest", fmt.Sprintf("job-%d", i)); err != nil {
+			t.Fatalf("enqueue %d failed: %v", i, err)
+		}
+	}
+	if err := svc.Enqueue("main", "src", "dest", "overflow"); !errors.Is(err, ErrQueueFull) {
+		t.Fatalf("expected queue full, got %v", err)
+	}
+
+	close(filesystem.release)
+	waitQueueEmpty(t, svc)
 }

@@ -10,6 +10,7 @@ import (
 	"goth/internal/config"
 	"goth/internal/controllers"
 	"goth/internal/models"
+	repo "goth/internal/repositories/fs"
 	copysvc "goth/internal/services/copy"
 
 	"github.com/a-h/templ"
@@ -18,9 +19,14 @@ import (
 )
 
 func enqueueHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx) error {
-	for _, value := range c.Request().PostArgs().PeekMulti("paths") {
+	paths := c.Request().PostArgs().PeekMulti("paths")
+	if len(paths) > 100 {
+		return fiber.NewError(fiber.StatusBadRequest, "too many paths")
+	}
+
+	for _, value := range paths {
 		name := string(value)
-		if name == "" {
+		if name == "" || repo.ValidateName(name) != nil {
 			continue
 		}
 		if err := cc.Enqueue(entry.cfg, name); err != nil && !errors.Is(err, copysvc.ErrAlreadyQueued) {
