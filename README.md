@@ -59,4 +59,3 @@ go tool air serve
 - Add tabs for syncing multiple folder pairs (src/dest sets).
 - Add qBittorrent seeding check.
 - Add deslugify option for folder names.
-- Update the cleanup fixture with folders that have larger names to test the UI.
