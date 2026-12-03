@@ -12,11 +12,14 @@ const (
 
 type CopyJob struct {
 	ID          string     `json:"id"`
+	Pair        string     `json:"pair"`
 	Name        string     `json:"name"`
 	Status      CopyStatus `json:"status"`
 	BytesCopied int64      `json:"bytes_copied"`
 	TotalBytes  int64      `json:"total_bytes"`
 	Error       string     `json:"error,omitempty"`
+	SrcRoot     string     `json:"-"`
+	DestRoot    string     `json:"-"`
 }
 
 type QueueSnapshot struct {

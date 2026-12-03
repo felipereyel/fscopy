@@ -2,19 +2,26 @@ package routes
 
 import (
 	"goth/internal/components"
+	"goth/internal/config"
 	"goth/internal/controllers"
 	"goth/internal/models"
 
 	"github.com/gofiber/fiber/v3"
 )
 
-func queueTags(snap models.QueueSnapshot) map[string]models.QueueTag {
+// queueTags builds the tag map for one pair's rows. Positions are computed
+// globally over the shared queue so tags reflect the real processing order,
+// but only jobs belonging to the pair are included in the map.
+func queueTags(snap models.QueueSnapshot, pair string) map[string]models.QueueTag {
 	tags := make(map[string]models.QueueTag)
 	position := 0
 	for _, job := range snap.Jobs {
 		switch job.Status {
 		case models.StatusQueued, models.StatusRunning:
 			position++
+			if job.Pair != pair {
+				continue
+			}
 			tags[job.Name] = models.QueueTag{
 				ID:          job.ID,
 				Position:    position,
@@ -23,6 +30,9 @@ func queueTags(snap models.QueueSnapshot) map[string]models.QueueTag {
 				TotalBytes:  job.TotalBytes,
 			}
 		case models.StatusError:
+			if job.Pair != pair {
+				continue
+			}
 			tags[job.Name] = models.QueueTag{
 				ID:     job.ID,
 				Status: job.Status,
@@ -33,34 +43,30 @@ func queueTags(snap models.QueueSnapshot) map[string]models.QueueTag {
 	return tags
 }
 
-func homeHandler(fc *controllers.FileController, cc *controllers.CopyController, c fiber.Ctx) error {
-	source, err := fc.ListSource()
+func homeHandler(entry pairEntry, pairs []config.PairConfig, cc *controllers.CopyController, c fiber.Ctx) error {
+	source, err := entry.fc.ListSource()
 	if err != nil {
 		return err
 	}
 
-	dest, err := fc.ListDest()
+	dest, err := entry.fc.ListDest()
 	if err != nil {
 		return err
 	}
 
-	return sendPage(c, components.HomePage(source, dest, queueTags(cc.Snapshot())))
+	return sendPage(c, components.HomePage(pairs, entry.cfg.Name, source, dest, queueTags(cc.Snapshot(), entry.cfg.Name)))
 }
 
-func srcHandler(fc *controllers.FileController, cc *controllers.CopyController, c fiber.Ctx) error {
-	source, err := fc.ListSource()
+func panelsHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx) error {
+	source, err := entry.fc.ListSource()
 	if err != nil {
 		return err
 	}
 
-	return sendPage(c, components.SourcePanel(source, queueTags(cc.Snapshot())))
-}
-
-func destHandler(fc *controllers.FileController, c fiber.Ctx) error {
-	dest, err := fc.ListDest()
+	dest, err := entry.fc.ListDest()
 	if err != nil {
 		return err
 	}
 
-	return sendPage(c, components.DestPanel(dest))
+	return sendPage(c, components.PanelsGrid(entry.cfg.Name, source, dest, queueTags(cc.Snapshot(), entry.cfg.Name)))
 }

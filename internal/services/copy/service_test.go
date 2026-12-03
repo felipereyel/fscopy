@@ -56,22 +56,22 @@ func (f *fakeFS) copies() int {
 
 func TestQueueDedupeAndRequeue(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS("src", "dest", 0, filesystem)
+	svc := NewWithFS(0, filesystem)
 	defer svc.Close()
 
-	if err := svc.Enqueue("foo"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
 		t.Fatal(err)
 	}
 	waitStarted(t, filesystem)
 
-	if err := svc.Enqueue("foo"); !errors.Is(err, ErrAlreadyQueued) {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); !errors.Is(err, ErrAlreadyQueued) {
 		t.Fatalf("expected duplicate rejection, got %v", err)
 	}
 
 	close(filesystem.release)
 	waitQueueEmpty(t, svc)
 
-	if err := svc.Enqueue("foo"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
 		t.Fatal(err)
 	}
 	waitQueueEmpty(t, svc)
@@ -83,15 +83,15 @@ func TestQueueDedupeAndRequeue(t *testing.T) {
 
 func TestCancelQueuedAndRunning(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS("src", "dest", 0, filesystem)
+	svc := NewWithFS(0, filesystem)
 	defer svc.Close()
 
-	if err := svc.Enqueue("first"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "first"); err != nil {
 		t.Fatal(err)
 	}
 	waitStarted(t, filesystem)
 
-	if err := svc.Enqueue("second"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "second"); err != nil {
 		t.Fatal(err)
 	}
 	second := waitJob(t, svc, "second")
@@ -114,10 +114,10 @@ func TestCancelQueuedAndRunning(t *testing.T) {
 
 func TestErrorKeptUntilDismissed(t *testing.T) {
 	filesystem := &fakeFS{fail: errors.New("boom")}
-	svc := NewWithFS("src", "dest", 0, filesystem)
+	svc := NewWithFS(0, filesystem)
 	defer svc.Close()
 
-	if err := svc.Enqueue("foo"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
 		t.Fatal(err)
 	}
 	job := waitStatus(t, svc, "foo", models.StatusError)
@@ -125,7 +125,7 @@ func TestErrorKeptUntilDismissed(t *testing.T) {
 		t.Fatalf("unexpected error message: %q", job.Error)
 	}
 
-	if err := svc.Enqueue("foo"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
 		t.Fatal(err)
 	}
 	job = waitStatus(t, svc, "foo", models.StatusError)
@@ -138,7 +138,7 @@ func TestErrorKeptUntilDismissed(t *testing.T) {
 
 func TestSubscribeReceivesUpdates(t *testing.T) {
 	filesystem := &fakeFS{started: make(chan string, 4), release: make(chan struct{})}
-	svc := NewWithFS("src", "dest", 0, filesystem)
+	svc := NewWithFS(0, filesystem)
 	defer svc.Close()
 
 	updates, unsubscribe := svc.Subscribe()
@@ -153,7 +153,7 @@ func TestSubscribeReceivesUpdates(t *testing.T) {
 		t.Fatal("no initial snapshot")
 	}
 
-	if err := svc.Enqueue("foo"); err != nil {
+	if err := svc.Enqueue("main", "src", "dest", "foo"); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -167,6 +167,48 @@ func TestSubscribeReceivesUpdates(t *testing.T) {
 
 	close(filesystem.release)
 	waitQueueEmpty(t, svc)
+}
+
+func TestPairsShareQueue(t *testing.T) {
+	filesystem := &fakeFS{started: make(chan string, 8), release: make(chan struct{})}
+	svc := NewWithFS(0, filesystem)
+	defer svc.Close()
+
+	if err := svc.Enqueue("main", "src1", "dest1", "shared"); err != nil {
+		t.Fatal(err)
+	}
+	waitStarted(t, filesystem)
+
+	if err := svc.Enqueue("mini", "src2", "dest2", "shared"); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Enqueue("main", "src1", "dest1", "other"); err != nil {
+		t.Fatal(err)
+	}
+
+	// same pair+name is rejected while queued/running
+	if err := svc.Enqueue("mini", "src2", "dest2", "shared"); !errors.Is(err, ErrAlreadyQueued) {
+		t.Fatalf("expected duplicate rejection, got %v", err)
+	}
+
+	// shared queue, pair-tagged jobs with their own roots
+	jobs := svc.Snapshot().Jobs
+	if len(jobs) != 3 {
+		t.Fatalf("unexpected jobs: %+v", jobs)
+	}
+	if jobs[0].Pair != "main" || jobs[0].Name != "shared" || jobs[0].SrcRoot != "src1" || jobs[0].DestRoot != "dest1" {
+		t.Fatalf("unexpected first job: %+v", jobs[0])
+	}
+	if jobs[1].Pair != "mini" || jobs[1].Name != "shared" || jobs[1].SrcRoot != "src2" || jobs[1].DestRoot != "dest2" {
+		t.Fatalf("unexpected second job: %+v", jobs[1])
+	}
+
+	close(filesystem.release)
+	waitQueueEmpty(t, svc)
+
+	if got := filesystem.copies(); got != 3 {
+		t.Fatalf("expected 3 copies, got %d", got)
+	}
 }
 
 func waitStarted(t *testing.T, filesystem *fakeFS) {

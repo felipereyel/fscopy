@@ -1,6 +1,7 @@
 package controllers
 
 import (
+	"goth/internal/config"
 	"goth/internal/models"
 	copysvc "goth/internal/services/copy"
 )
@@ -13,8 +14,8 @@ func NewCopyController(svc copysvc.Service) *CopyController {
 	return &CopyController{svc}
 }
 
-func (cc *CopyController) Enqueue(name string) error {
-	return cc.svc.Enqueue(name)
+func (cc *CopyController) Enqueue(pair config.PairConfig, name string) error {
+	return cc.svc.Enqueue(pair.Name, pair.SrcFolder, pair.DestFolder, name)
 }
 
 func (cc *CopyController) Cancel(id string) error {

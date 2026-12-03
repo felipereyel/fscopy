@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 
+	"goth/internal/config"
 	"goth/internal/controllers"
 
 	"github.com/a-h/templ"
@@ -11,7 +12,7 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-type wsRouteHandler func(*controllers.CopyController, *controllers.FileController, *websocket.Conn)
+type wsRouteHandler func(*controllers.CopyController, *controllers.FileController, config.PairConfig, *websocket.Conn)
 
 func sendPartsWS(conn *websocket.Conn, parts []templ.Component) error {
 	buf := new(bytes.Buffer)
@@ -26,9 +27,9 @@ func sendPartsWS(conn *websocket.Conn, parts []templ.Component) error {
 	return conn.WriteMessage(websocket.TextMessage, buf.Bytes())
 }
 
-func bindWSCtx(cc *controllers.CopyController, fc *controllers.FileController, handler wsRouteHandler) fiber.Handler {
+func bindWSCtx(cc *controllers.CopyController, fc *controllers.FileController, pair config.PairConfig, handler wsRouteHandler) fiber.Handler {
 	return websocket.New(func(conn *websocket.Conn) {
-		handler(cc, fc, conn)
+		handler(cc, fc, pair, conn)
 	})
 }
 

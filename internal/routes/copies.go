@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"goth/internal/components"
+	"goth/internal/config"
 	"goth/internal/controllers"
 	"goth/internal/models"
 	copysvc "goth/internal/services/copy"
@@ -16,13 +17,13 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-func enqueueHandler(cc *controllers.CopyController, c fiber.Ctx) error {
+func enqueueHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx) error {
 	for _, value := range c.Request().PostArgs().PeekMulti("paths") {
 		name := string(value)
 		if name == "" {
 			continue
 		}
-		if err := cc.Enqueue(name); err != nil && !errors.Is(err, copysvc.ErrAlreadyQueued) {
+		if err := cc.Enqueue(entry.cfg, name); err != nil && !errors.Is(err, copysvc.ErrAlreadyQueued) {
 			return err
 		}
 	}
@@ -41,7 +42,7 @@ func cancelHandler(cc *controllers.CopyController, c fiber.Ctx) error {
 	return c.SendStatus(fiber.StatusOK)
 }
 
-func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileController, conn *websocket.Conn) {
+func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileController, pair config.PairConfig, conn *websocket.Conn) {
 	defer conn.Close()
 
 	updates, unsubscribe := cc.Subscribe()
@@ -86,7 +87,7 @@ func wsQueueHandler(cc *controllers.CopyController, fc *controllers.FileControll
 			return
 		}
 
-		if err := sendPartsWS(conn, diff.apply(snap, source, dest)); err != nil {
+		if err := sendPartsWS(conn, diff.apply(snap, pair.Name, source, dest)); err != nil {
 			return
 		}
 	}
@@ -125,12 +126,12 @@ func folderKeys(folders []models.Folder) string {
 	return strings.Join(names, "\x00")
 }
 
-func (d *wsDiff) apply(snap models.QueueSnapshot, source, dest []models.Folder) []templ.Component {
-	tags := queueTags(snap)
+func (d *wsDiff) apply(snap models.QueueSnapshot, pair string, source, dest []models.Folder) []templ.Component {
+	tags := queueTags(snap, pair)
 	parts := make([]templ.Component, 0, len(source)+2)
 
 	if srcKeys := folderKeys(source); srcKeys != d.srcKeys {
-		parts = append(parts, components.SourcePanelOob(source, tags))
+		parts = append(parts, components.SourcePanelOob(pair, source, tags))
 		d.srcKeys = srcKeys
 		d.rows = make(map[string]string)
 		d.bars = make(map[string][2]int64)
@@ -146,7 +147,7 @@ func (d *wsDiff) apply(snap models.QueueSnapshot, source, dest []models.Folder) 
 			tag, ok := tags[folder.Name]
 			sig := rowSignature(ok, tag, folder)
 			if d.rows[folder.Name] != sig {
-				parts = append(parts, components.SourceRowOob(folder, ok, tag))
+				parts = append(parts, components.SourceRowOob(pair, folder, ok, tag))
 				d.rows[folder.Name] = sig
 			}
 			if ok && tag.Status == models.StatusRunning {

@@ -65,6 +65,14 @@ touch 'fsexample/src/an-even-longer-name-to-check-row-truncation-and-overlap-whe
 mkdir -p 'fsexample/src/deep folder/a/b/c/d/e'
 printf 'DEEP\n' > 'fsexample/src/deep folder/a/b/c/d/e/leaf file.txt'
 
+# --- second pair (mini): light content for tab tests ------------------------
+mkdir -p fsexample/mini_src/media fsexample/mini_dest/media
+printf 'MINI\n' > fsexample/mini_src/media/file
+
+mkdir -p fsexample/mini_src/notes
+printf 'NOTES\n' > fsexample/mini_src/notes/todo.txt
+touch fsexample/mini_src/notes/tosave
+
 # --- small payload for progress bar testing ---------------------------------
 mkdir -p fsexample/src/media
 dd if=/dev/urandom of=fsexample/src/media/payload.bin bs=256K count=1 status=none

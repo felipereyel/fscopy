@@ -12,10 +12,10 @@ type FileController struct {
 	fs       repo.FS
 }
 
-func NewFileController(cfg config.ServerConfigs) *FileController {
+func NewFileController(pair config.PairConfig) *FileController {
 	return &FileController{
-		srcRoot:  cfg.SrcFolder,
-		destRoot: cfg.DestFolder,
+		srcRoot:  pair.SrcFolder,
+		destRoot: pair.DestFolder,
 		fs:       repo.New(),
 	}
 }

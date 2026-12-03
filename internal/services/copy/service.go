@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"goth/internal/config"
 	"goth/internal/models"
 	repo "goth/internal/repositories/fs"
 )
@@ -17,7 +16,7 @@ var (
 )
 
 type Service interface {
-	Enqueue(name string) error
+	Enqueue(pair, srcRoot, destRoot, name string) error
 	Cancel(id string) error
 	Snapshot() models.QueueSnapshot
 	Subscribe() (<-chan models.QueueSnapshot, func())
@@ -25,8 +24,6 @@ type Service interface {
 }
 
 type service struct {
-	srcRoot   string
-	destRoot  string
 	throttle  time.Duration
 	fs        repo.FS
 
@@ -39,14 +36,12 @@ type service struct {
 	done      chan struct{}
 }
 
-func New(cfg config.ServerConfigs) Service {
-	return NewWithFS(cfg.SrcFolder, cfg.DestFolder, cfg.CopyThrottle, repo.New())
+func New(throttle time.Duration) Service {
+	return NewWithFS(throttle, repo.New())
 }
 
-func NewWithFS(srcRoot, destRoot string, throttle time.Duration, filesystem repo.FS) Service {
+func NewWithFS(throttle time.Duration, filesystem repo.FS) Service {
 	s := &service{
-		srcRoot:  srcRoot,
-		destRoot: destRoot,
 		throttle: throttle,
 		fs:       filesystem,
 		subs:     make(map[chan models.QueueSnapshot]struct{}),
@@ -99,7 +94,7 @@ func (s *service) process(job *models.CopyJob) {
 	s.mu.Unlock()
 
 	var last time.Time
-	_, err := s.fs.CopyFolder(ctx, s.srcRoot, s.destRoot, job.Name, s.throttle, func(copied, total int64) {
+	_, err := s.fs.CopyFolder(ctx, job.SrcRoot, job.DestRoot, job.Name, s.throttle, func(copied, total int64) {
 		s.mu.Lock()
 		current := s.find(job.ID)
 		if current != nil {
@@ -138,10 +133,10 @@ func (s *service) process(job *models.CopyJob) {
 	cancel()
 }
 
-func (s *service) Enqueue(name string) error {
+func (s *service) Enqueue(pair, srcRoot, destRoot, name string) error {
 	s.mu.Lock()
 	for _, job := range s.jobs {
-		if job.Name == name && (job.Status == models.StatusQueued || job.Status == models.StatusRunning) {
+		if job.Pair == pair && job.Name == name && (job.Status == models.StatusQueued || job.Status == models.StatusRunning) {
 			s.mu.Unlock()
 			return ErrAlreadyQueued
 		}
@@ -149,15 +144,18 @@ func (s *service) Enqueue(name string) error {
 
 	kept := s.jobs[:0]
 	for _, job := range s.jobs {
-		if job.Name == name && job.Status == models.StatusError {
+		if job.Pair == pair && job.Name == name && job.Status == models.StatusError {
 			continue
 		}
 		kept = append(kept, job)
 	}
 	s.jobs = append(kept, &models.CopyJob{
-		ID:     models.GenerateId(),
-		Name:   name,
-		Status: models.StatusQueued,
+		ID:       models.GenerateId(),
+		Pair:     pair,
+		Name:     name,
+		Status:   models.StatusQueued,
+		SrcRoot:  srcRoot,
+		DestRoot: destRoot,
 	})
 	snap := s.snapshotLocked()
 	s.mu.Unlock()

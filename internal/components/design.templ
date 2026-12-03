@@ -4,6 +4,7 @@ import (
     "fmt"
     "strings"
 
+	"goth/internal/config"
 	"goth/internal/models"
 )
 
@@ -148,21 +149,21 @@ templ folderBadge(folder models.Folder) {
     }
 }
 
-templ queueTag(tag models.QueueTag) {
-    <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+templ queueTag(pair string, tag models.QueueTag) {
+    <button type="button" title="Remove from queue" aria-label="Remove from queue" hx-post={ "/p/" + pair + "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-slate-700 text-amber-400 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
         @hourglassIcon()
         <span>{ fmt.Sprintf("#%d", tag.Position) }</span>
     </button>
 }
 
-templ errorTag(tag models.QueueTag) {
-    <button type="button" title={ tag.Error } aria-label="Dismiss error" hx-post={ "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-red-900 text-red-300 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
+templ errorTag(pair string, tag models.QueueTag) {
+    <button type="button" title={ tag.Error } aria-label="Dismiss error" hx-post={ "/p/" + pair + "/queue/cancel/" + tag.ID } hx-swap="none" class="shrink-0 flex items-center space-x-1 text-xs px-2 py-1 rounded bg-red-900 text-red-300 hover:bg-red-600 hover:text-white border border-slate-600 transition-colors">
         @errorIcon()
         <span>error</span>
     </button>
 }
 
-templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
+templ sourceRowInner(pair string, folder models.Folder, hasTag bool, tag models.QueueTag) {
     if hasTag {
         if tag.Status == models.StatusRunning {
             <div class="flex flex-col">
@@ -170,7 +171,7 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
                     <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
                     @syncedBadge(folder)
                     @folderBadge(folder)
-                    @queueTag(tag)
+                    @queueTag(pair, tag)
                 </div>
                 <div id={ "srcbar-" + safeId(folder.Name) } class="mt-1.5 w-full bg-slate-700 rounded h-1.5" title={ fmt.Sprintf("%d / %d bytes", tag.BytesCopied, tag.TotalBytes) }>
                     <div class="bg-blue-600 h-1.5 rounded" style={ fmt.Sprintf("width: %.1f%%", tag.Percent()) }></div>
@@ -181,14 +182,14 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
                 <span class="truncate min-w-0 flex-1 text-red-400" title={folder.Name}>{folder.Name}</span>
                 @syncedBadge(folder)
                 @folderBadge(folder)
-                @errorTag(tag)
+                @errorTag(pair, tag)
             </div>
         } else {
             <div class="flex flex-row items-center gap-2">
                 <span class="truncate min-w-0 flex-1" title={folder.Name}>{folder.Name}</span>
                 @syncedBadge(folder)
                 @folderBadge(folder)
-                @queueTag(tag)
+                @queueTag(pair, tag)
             </div>
         }
     } else {
@@ -201,9 +202,9 @@ templ sourceRowInner(folder models.Folder, hasTag bool, tag models.QueueTag) {
     }
 }
 
-templ SourceRowOob(folder models.Folder, hasTag bool, tag models.QueueTag) {
+templ SourceRowOob(pair string, folder models.Folder, hasTag bool, tag models.QueueTag) {
     <li id={ "srcrow-" + safeId(folder.Name) } hx-swap-oob="true" class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
-        @sourceRowInner(folder, hasTag, tag)
+        @sourceRowInner(pair, folder, hasTag, tag)
     </li>
 }
 
@@ -213,23 +214,20 @@ templ SourceBarOob(name string, tag models.QueueTag) {
     </div>
 }
 
-templ sourcePanelInner(folders []models.Folder, queue map[string]models.QueueTag) {
-    <form hx-post="/queue" hx-swap="none">
+templ sourcePanelInner(pair string, folders []models.Folder, queue map[string]models.QueueTag) {
+    <form hx-post={ "/p/" + pair + "/queue" } hx-swap="none">
         <div class="flex flex-row justify-between items-center mb-2">
             <h2 class="text-xl">Source</h2>
-            <div class="flex items-center space-x-2">
-                <button type="button" title="Refresh" aria-label="Refresh" hx-get="/src" hx-target="#source" hx-swap="outerHTML" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
-                <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
-            </div>
+            <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
         </div>
         <ul class="border border-slate-600 rounded overflow-y-auto max-h-[70vh] shadow-md">
             if len(folders) > 0 {
                 for _, folder := range folders {
                     <li id={ "srcrow-" + safeId(folder.Name) } class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
                         if tag, ok := queue[folder.Name]; ok {
-                            @sourceRowInner(folder, true, tag)
+                            @sourceRowInner(pair, folder, true, tag)
                         } else {
-                            @sourceRowInner(folder, false, models.QueueTag{})
+                            @sourceRowInner(pair, folder, false, models.QueueTag{})
                         }
                     </li>
                 }
@@ -240,15 +238,15 @@ templ sourcePanelInner(folders []models.Folder, queue map[string]models.QueueTag
     </form>
 }
 
-templ SourcePanel(folders []models.Folder, queue map[string]models.QueueTag) {
+templ SourcePanel(pair string, folders []models.Folder, queue map[string]models.QueueTag) {
     <div id="source" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
-        @sourcePanelInner(folders, queue)
+        @sourcePanelInner(pair, folders, queue)
     </div>
 }
 
-templ SourcePanelOob(folders []models.Folder, queue map[string]models.QueueTag) {
+templ SourcePanelOob(pair string, folders []models.Folder, queue map[string]models.QueueTag) {
     <div id="source" hx-swap-oob="true" class="border border-slate-600 rounded overflow-hidden shadow-md p-4 md:col-span-2">
-        @sourcePanelInner(folders, queue)
+        @sourcePanelInner(pair, folders, queue)
     </div>
 }
 
@@ -267,7 +265,6 @@ templ DestPanelOob(folders []models.Folder) {
 templ destPanelInner(folders []models.Folder) {
     <div class="flex flex-row justify-between items-center mb-2">
         <h2 class="text-xl">Destination</h2>
-        <button hx-get="/dest" hx-target="#dest" hx-swap="outerHTML" title="Refresh" aria-label="Refresh" class="text-xs px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded">@refreshIcon()</button>
     </div>
     <ul class="border border-slate-600 rounded overflow-hidden shadow-md">
         if len(folders) > 0 {
@@ -282,11 +279,33 @@ templ destPanelInner(folders []models.Folder) {
     </ul>
 }
 
-templ HomePage(source, dest []models.Folder, queue map[string]models.QueueTag) {
+templ TabsBar(pairs []config.PairConfig, active string) {
+    <div class="flex flex-row justify-between items-stretch mb-4 border border-slate-600 rounded overflow-hidden shadow-md">
+        <div class="flex flex-row">
+            for _, pair := range pairs {
+                if pair.Name == active {
+                    <a href={ "/p/" + pair.Name } class="px-4 py-2 bg-slate-700 border-r border-slate-600 text-white">{pair.Name}</a>
+                } else {
+                    <a href={ "/p/" + pair.Name } class="px-4 py-2 bg-slate-800 hover:bg-slate-700 border-r border-slate-600 text-slate-300 transition-colors">{pair.Name}</a>
+                }
+            }
+        </div>
+        <button type="button" title="Refresh" aria-label="Refresh" hx-get={ "/p/" + active + "/panels" } hx-target="#panelgrid" hx-swap="outerHTML" class="shrink-0 text-xs px-3 bg-slate-800 hover:bg-slate-700 border-l border-slate-600 transition-colors">@refreshIcon()</button>
+    </div>
+}
+
+templ PanelsGrid(pair string, source, dest []models.Folder, queue map[string]models.QueueTag) {
+    <div id="panelgrid" class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        @SourcePanel(pair, source, queue)
+        @DestPanel(dest)
+    </div>
+}
+
+templ HomePage(pairs []config.PairConfig, active string, source, dest []models.Folder, queue map[string]models.QueueTag) {
     @page("File Copy", "fscopy", "Copy folders from source to destination") {
-        <div hx-ext="ws" ws-connect="/queue/ws" class="grid grid-cols-1 md:grid-cols-4 gap-4">
-            @SourcePanel(source, queue)
-            @DestPanel(dest)
+        <div hx-ext="ws" ws-connect={ "/p/" + active + "/queue/ws" }>
+            @TabsBar(pairs, active)
+            @PanelsGrid(active, source, dest, queue)
         </div>
     }
 }
