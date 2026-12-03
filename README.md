@@ -1,25 +1,19 @@
-# goth oidc
+# fscopy
 
 ## Components
 - Go + Fiber
 - Tailwind
 - HTMX
 - SQLite
-- Oidc auth
+- Custom auth
 
-## Extenal dependencies
+## Tools
 
-### Templ
-`templ` is used to generate templates in go format. Install the CLI with:
+Go 1.25 and up required. `templ` (template generation) and `air` (optional, hot reload) are tracked as Go tool dependencies in `go.mod`, so no global install is needed:
 
 ```bash
-    go install github.com/a-h/templ/cmd/templ@latest
-```
-
-### air (optional)
-`air` is used to hot reload the application. Install the CLI with:
-```bash
-    go install github.com/cosmtrek/air@latest
+go tool templ generate
+go tool air serve
 ```
 
 ### Tailwind and Htmx
@@ -28,10 +22,22 @@ This project download the statics to embed in the bundle
 ## How to run
 Before running be sure to add all required environment variables (see [env example](.env.example)) 
 
-- make: `make statics` to download statics
-- serve: `go run main.go serve` or `air serve`
-- migrate up: `go run main.go migrate:up` or `air migrate:up`
-- migrate down: `go run main.go migrate:down N` or `air migrate:down N` where N is the number of migrations down
+```bash
+# Generate templates and download statics
+make
+
+# Run direct
+go run main.go serve
+
+# or run with air for hot reload
+go tool air serve
+
+# migrate up
+go tool air migrate:up
+
+# migrate down N (N is the number of migrations down)
+go tool air migrate:down N
+```
 
 ## Roadmap
 
