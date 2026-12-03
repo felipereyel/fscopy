@@ -50,7 +50,7 @@ go tool air serve
 - Source and destination folders come from env vars (`SRC_FOLDER`, `DEST_FOLDER`) and can live on different drives, NFS mounts, etc.
 
 ## Test fixture
-`./reset-fsexample.sh` wipes and recreates the `fsexample` fixture with mock data (nested folders and multi-MB files). The folder is git-ignored and excluded from air — it is never committed.
+`./reset-fsexample.sh` wipes and recreates the `fsexample` fixture with small mock data: name variations (spaces, unicode, dots, brackets, apostrophes, casing), long release-style names, deep nesting, and `tosave`/`saved` status files. The folder is git-ignored and excluded from air — it is never committed.
 
 ## Roadmap
 
