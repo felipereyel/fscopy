@@ -222,7 +222,7 @@ templ sourcePanelInner(folders []models.Folder, queue map[string]models.QueueTag
                 <button type="submit" title="Add to queue" aria-label="Add to queue" class="text-xs px-2 py-1 bg-blue-600 hover:bg-blue-700 border border-slate-600 rounded">@plusIcon()</button>
             </div>
         </div>
-        <ul class="border border-slate-600 rounded overflow-y-auto max-h-96 shadow-md">
+        <ul class="border border-slate-600 rounded overflow-y-auto max-h-[70vh] shadow-md">
             if len(folders) > 0 {
                 for _, folder := range folders {
                     <li id={ "srcrow-" + safeId(folder.Name) } class="px-4 py-2 bg-slate-800 border-b last:border-none border-slate-600">
