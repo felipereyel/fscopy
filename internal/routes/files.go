@@ -5,6 +5,7 @@ import (
 	"goth/internal/config"
 	"goth/internal/controllers"
 	"goth/internal/models"
+	"net/url"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -84,7 +85,10 @@ func cycleStatus(status string) string {
 }
 
 func statusHandler(entry pairEntry, cc *controllers.CopyController, c fiber.Ctx) error {
-	folder := c.Params("folder")
+	folder, err := url.PathUnescape(c.Params("folder"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid folder name")
+	}
 
 	current, err := entry.fc.FolderStatus(folder)
 	if err != nil {
